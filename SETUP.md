@@ -313,6 +313,32 @@ em `src/data/importacao.ts`):
 lançamentos gerados sobem no backup. Extrato não entra no git (`*.ofx` e
 `/*.csv` no `.gitignore`); os testes usam extratos inventados.
 
+## Editar e arquivar contas, cartões e categorias
+
+Tocar numa conta (Início → Contas), numa categoria (Início → Categorias) ou
+em "Editar" no topo da tela do cartão abre o mesmo formulário do cadastro,
+preenchido.
+
+- **Conta:** nome, tipo e **saldo inicial**. Mudar o saldo inicial desloca o
+  saldo de hoje pela mesma diferença; a tela mostra como fica.
+- **Cartão:** nome, limite, conta que paga, **fechamento e vencimento**. Os
+  dias novos valem para as faturas que ainda vão ser criadas; as que já
+  existem guardam as datas delas (nota [F]).
+- **Categoria:** nome, cor e ícone. O tipo não muda.
+
+**Arquivar** esconde o item das listas de escolha (novo lançamento,
+pagamento de fatura, importação); o histórico e os relatórios continuam com
+o nome, e "Desarquivar" traz de volta. Regras (nota [Q] do schema.sql):
+conta só com **saldo zero**, sem lançamento previsto e sem cartão pagando
+por ela; cartão só **sem fatura devendo**. Categoria arquivada não é
+sugerida na importação.
+
+**Para ligar (uma vez):** SQL Editor → colar
+[`supabase/arquivar.sql`](supabase/arquivar.sql) → Run, ANTES de publicar a
+atualização. Acrescenta `arquivada` em `categories` (conta e cartão já
+tinham). Sem ela o push ignora a coluna em silêncio e a categoria arquivada
+voltaria desarquivada num celular restaurado do backup.
+
 ## Lançar pelo WhatsApp — EM BACKLOG
 
 **Pausado em 2026-10-12, por decisão do usuário.** O código está pronto e
@@ -419,7 +445,9 @@ Cada uma tem o motivo completo no build-log ou no `schema.sql`.
 - **Data contábil é `date`, não `timestamptz`** (nota [D]): lida em UTC, a
   despesa do dia 1º cairia no mês anterior.
 - **Fatura gravada na escrita** (nota [F]): mudar o dia de fechamento não
-  reescreve faturas já pagas.
+  reescreve faturas já criadas.
+- **Arquivar não é excluir** (nota [Q]): some das escolhas, fica no
+  histórico. Conta só com saldo zero, cartão só sem dívida.
 - **`pagamento_fatura` é um tipo próprio** (nota [G]): como despesa, cada compra
   no cartão contaria duas vezes.
 - **Status da fatura derivado de datas**; só "paga" é persistido.

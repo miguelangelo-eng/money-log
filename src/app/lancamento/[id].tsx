@@ -234,7 +234,10 @@ export default function Lancamento() {
   const noCartao = Boolean(tx.creditCardId) && tx.kind !== 'pagamento_fatura';
   const pagamento = tx.kind === 'pagamento_fatura';
   const transferencia = tx.kind === 'transferencia';
-  const listaContas = contas.data ?? [];
+  // Arquivadas não se escolhem, mas a que o lançamento já usa continua na lista.
+  const listaContas = (contas.data ?? []).filter(
+    (c) => !c.arquivada || c.id === tx?.accountId || c.id === tx?.transferAccountId,
+  );
   const serie = tipoDaSerie(tx);
   const temPagoPendente = !pagamento && !noCartao;
   const n = escopos.data;
@@ -356,7 +359,7 @@ export default function Lancamento() {
               <>
                 <SectionHeader>Categoria</SectionHeader>
                 <OptionList
-                  itens={categoriasConv.data ?? []}
+                  itens={(categoriasConv.data ?? []).filter((c) => !c.arquivada)}
                   selecionadoId={categoriaConv}
                   rotulo={(c) => c.nome}
                   cor={(c) => c.cor}
@@ -386,7 +389,7 @@ export default function Lancamento() {
         <>
           <SectionHeader>Categoria</SectionHeader>
           <OptionList
-            itens={categorias.data ?? []}
+            itens={(categorias.data ?? []).filter((c) => !c.arquivada || c.id === tx?.categoryId)}
             selecionadoId={categoriaId}
             rotulo={(c) => c.nome}
             cor={(c) => c.cor}

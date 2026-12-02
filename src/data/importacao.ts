@@ -253,7 +253,8 @@ export function createImportacaoRepo({ db, newId, nowIso, userId: padrao, ledger
       const cats = db
         .select()
         .from(categories)
-        .where(and(eq(categories.userId, userId), isNull(categories.deletedAt)))
+        // Arquivada não é sugerida: o histórico cai no palpite por palavra.
+        .where(and(eq(categories.userId, userId), isNull(categories.deletedAt), eq(categories.arquivada, false)))
         .all();
       const categoriaOk = (id: string | null, tipo: 'despesa' | 'receita') =>
         cats.some((c) => c.id === id && c.tipo === tipo);

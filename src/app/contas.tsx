@@ -1,9 +1,10 @@
-/** S08 — Contas: lista com saldo de cada uma e o total. */
+/** S08 — Contas: lista com saldo de cada uma e o total. Tocar edita; as
+ *  arquivadas ficam numa seção à parte, fora do total. */
 
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { Button, Card, EmptyState, Txt } from '@/components/ui/primitives';
+import { Button, Card, EmptyState, SectionHeader, Txt } from '@/components/ui/primitives';
 import { accountBalances, ROTULO_TIPO_CONTA, type TipoConta } from '@/data/ledger';
 import { useAsync } from '@/data/use-async';
 import { space, useTheme } from '@/design/theme';
@@ -28,8 +29,11 @@ export default function Contas() {
     );
   }
 
-  const lista = contas.data ?? [];
+  const todas = contas.data ?? [];
+  const lista = todas.filter((c) => !c.arquivada);
+  const arquivadas = todas.filter((c) => c.arquivada);
   const total = lista.reduce((a, c) => a + c.saldoCents, 0);
+  const editar = (id: string) => router.push({ pathname: '/conta-nova', params: { id } });
 
   return (
     <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={styles.tela}>
@@ -37,11 +41,14 @@ export default function Contas() {
         <Txt variant="sm" color="textMuted">
           {'Carregando…'}
         </Txt>
-      ) : lista.length === 0 ? (
+      ) : todas.length === 0 ? (
         <EmptyState
           titulo="Nenhuma conta"
           texto="Cadastre onde o seu dinheiro fica: banco, poupança, dinheiro vivo."
-          acao={{ label: 'Nova conta', onPress: () => router.push('/conta-nova') }}
+          acao={{
+            label: 'Nova conta',
+            onPress: () => router.push('/conta-nova'),
+          }}
         />
       ) : (
         <>
@@ -49,36 +56,67 @@ export default function Contas() {
             <Txt variant="sm" color="textMuted">
               Total nas contas
             </Txt>
-            <Txt variant="money" color={total < 0 ? 'danger' : 'text'} style={{ marginTop: space[1] }}>
+            <Txt
+              variant="money"
+              color={total < 0 ? 'danger' : 'text'}
+              style={{ marginTop: space[1] }}>
               {formatCents(total)}
             </Txt>
           </Card>
 
           {lista.map((c) => (
-            <Card key={c.id} style={styles.conta}>
-              <View style={styles.linha}>
-                <View style={styles.flex}>
-                  <Txt variant="base" numberOfLines={1}>
-                    {c.nome}
-                  </Txt>
-                  <Txt variant="xs" color="textMuted">
-                    {ROTULO_TIPO_CONTA[c.tipo as TipoConta]}
+            <Pressable
+              key={c.id}
+              onPress={() => editar(c.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`${c.nome}, ${formatCents(c.saldoCents)}. Tocar para editar`}>
+              <Card style={styles.conta}>
+                <View style={styles.linha}>
+                  <View style={styles.flex}>
+                    <Txt variant="base" numberOfLines={1}>
+                      {c.nome}
+                    </Txt>
+                    <Txt variant="xs" color="textMuted">
+                      {ROTULO_TIPO_CONTA[c.tipo as TipoConta]}
+                    </Txt>
+                  </View>
+                  <Txt
+                    variant="base"
+                    color={c.saldoCents < 0 ? 'danger' : 'text'}
+                    style={{ fontWeight: '600' }}>
+                    {formatCents(c.saldoCents)}
                   </Txt>
                 </View>
-                <Txt
-                  variant="base"
-                  color={c.saldoCents < 0 ? 'danger' : 'text'}
-                  style={{ fontWeight: '600' }}>
-                  {formatCents(c.saldoCents)}
-                </Txt>
-              </View>
-              {c.saldoCents < 0 ? (
-                <Txt variant="xs" color="danger" style={{ marginTop: space[1] }}>
-                  saldo negativo
-                </Txt>
-              ) : null}
-            </Card>
+                {c.saldoCents < 0 ? (
+                  <Txt variant="xs" color="danger" style={{ marginTop: space[1] }}>
+                    saldo negativo
+                  </Txt>
+                ) : null}
+              </Card>
+            </Pressable>
           ))}
+
+          {arquivadas.length > 0 ? (
+            <>
+              <SectionHeader>Arquivadas</SectionHeader>
+              {arquivadas.map((c) => (
+                <Pressable
+                  key={c.id}
+                  onPress={() => editar(c.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${c.nome}, arquivada. Tocar para editar ou desarquivar`}>
+                  <Card style={styles.conta}>
+                    <Txt variant="base" color="textMuted" numberOfLines={1}>
+                      {c.nome}
+                    </Txt>
+                    <Txt variant="xs" color="textMuted">
+                      {`${ROTULO_TIPO_CONTA[c.tipo as TipoConta]} · arquivada`}
+                    </Txt>
+                  </Card>
+                </Pressable>
+              ))}
+            </>
+          ) : null}
 
           <Button
             label="Nova conta"

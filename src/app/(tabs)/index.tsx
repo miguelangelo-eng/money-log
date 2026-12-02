@@ -44,7 +44,8 @@ export default function Inicio() {
   }
 
   const carregando = contas.loading || totais.loading;
-  const saldoTotal = (contas.data ?? []).reduce((a, c) => a + c.saldoCents, 0);
+  const ativas = (contas.data ?? []).filter((c) => !c.arquivada);
+  const saldoTotal = ativas.reduce((a, c) => a + c.saldoCents, 0);
   const semMovimento =
     !carregando &&
     (totais.data?.receitaCents ?? 0) === 0 &&
@@ -92,7 +93,7 @@ export default function Inicio() {
       )}
 
       <SectionHeader>Contas</SectionHeader>
-      {(contas.data ?? []).map((c) => (
+      {ativas.map((c) => (
         <BalanceCard key={c.id} titulo={c.nome} saldoCents={c.saldoCents} />
       ))}
 

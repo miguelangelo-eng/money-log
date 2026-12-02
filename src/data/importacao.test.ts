@@ -238,6 +238,19 @@ test('aprende: Pix do próprio nome vira transferência; categoria trocada é le
   assert.equal(q.linhas[1].motivo, 'Como da última vez.');
 });
 
+test('categoria arquivada não é sugerida pelo histórico', async () => {
+  const { imp, cat, ledger } = await ambiente();
+  const destino = { tipo: 'conta', contaId: 'nubank' } as const;
+  let p = await imp.prever(lerExtrato(SETEMBRO), destino);
+  p = trocar(p, 6, { tipo: 'despesa', categoryId: await cat('Lazer') });
+  await imp.importar(p, arq('set'));
+  await ledger.arquivarCategoria(await cat('Lazer'), true);
+
+  const outubro = csvConta(`05/10/2026,-12.00,o2,Compra no débito - DESPENSA DO BAIRRO`);
+  const q = await imp.prever(lerExtrato(outubro), destino);
+  assert.notDeepEqual(q.linhas[0].acao, { tipo: 'despesa', categoryId: await cat('Lazer') });
+});
+
 test('concilia com o que foi lançado à mão: não duplica, só marca', async () => {
   const { imp, ledger, contar } = await ambiente();
   const manual = await ledger.addExpense({ amountCents: 4290, competencia: '2026-09-20', descricao: 'mercado', accountId: 'nubank' });

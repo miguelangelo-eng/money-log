@@ -101,6 +101,7 @@ create table categories (
   icone      text not null default 'tag',
   cor        text not null default '#888888',
   parent_id  uuid references categories(id) on delete set null,
+  arquivada  boolean not null default false,  -- Ver [Q].
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
@@ -654,3 +655,10 @@ grant execute on function tx_valida_categoria() to authenticated;
 --
 --     Fila append-only de mudanças locais aguardando push. É o que faz a
 --     edição offline funcionar sem perder nada.
+
+-- [Q] Arquivar (contas, cartões, categorias) é diferente de excluir. O item
+--     arquivado some das listas de escolha, mas o histórico e os relatórios
+--     continuam mostrando o nome, e ele volta com "desarquivar". Excluir
+--     deixaria lançamentos apontando para algo que não aparece mais. Conta
+--     só arquiva com saldo zero e nada pendente; cartão, sem fatura devendo:
+--     senão o total das contas e o limite usado mentiriam.

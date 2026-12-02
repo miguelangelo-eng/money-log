@@ -329,7 +329,7 @@ export default function Importar() {
           sugestao={original.linhas[editando]}
           contaDestino={previa.destino.tipo === 'conta' ? previa.destino.contaId : null}
           contas={contasAtivas}
-          categorias={cats.data ?? []}
+          categorias={(cats.data ?? []).filter((c) => !c.arquivada)}
           rotulo={rotulo}
           iguais={
             previa.linhas.filter(

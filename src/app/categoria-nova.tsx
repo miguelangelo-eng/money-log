@@ -1,4 +1,6 @@
-/** S14 — Nova categoria.
+/** S14 — Nova categoria, ou editar uma (com `?id=`).
+ *
+ *  Na edição o tipo não muda: os lançamentos da categoria são daquele tipo.
  *
  *  A cor vem dos 8 slots categóricos validados (ordem fixa, separação para
  *  daltonismo medida), não de um seletor livre: cor escolhida à mão quase
@@ -8,16 +10,17 @@
  *  cor escolhida: é assim que ele vai aparecer na lista de lançamentos.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps } from 'react';
 
 import { corNoModo, IconeCategoria } from '@/components/ui/icone-categoria';
 import { Button, Field, SectionHeader, Txt } from '@/components/ui/primitives';
-import { addCategory } from '@/data/ledger';
+import { addCategory, arquivarCategoria, listCategories, updateCategory } from '@/data/ledger';
+import { useAsync } from '@/data/use-async';
 import { categorical, radius, space, TARGET_MIN, useMode, useTheme } from '@/design/theme';
 import { ICONE_PADRAO, ICONES_CATEGORIA } from '@/lib/categoria-icones';
 
@@ -29,7 +32,15 @@ export default function NovaCategoria() {
   const t = useTheme();
   const modo = useMode();
   const router = useRouter();
-  const params = useLocalSearchParams<{ tipo?: string }>();
+  const params = useLocalSearchParams<{ tipo?: string; id?: string }>();
+  const id = params.id;
+  const editando = !!id;
+  const cats = useAsync(
+    () => (id ? listCategories() : Promise.resolve([])),
+    ['cat-edit', id ?? null],
+  );
+  const atual = id ? (cats.data?.find((c) => c.id === id) ?? null) : null;
+  const [pronto, setPronto] = useState(!editando);
 
   const [nome, setNome] = useState('');
   const [tipo, setTipo] = useState<'despesa' | 'receita'>(
@@ -43,6 +54,16 @@ export default function NovaCategoria() {
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
+  // Preenche uma vez, quando a categoria chega.
+  useEffect(() => {
+    if (!atual || pronto) return;
+    setNome(atual.nome);
+    setTipo(atual.tipo);
+    setCor(atual.cor);
+    setIcone(atual.icone);
+    setPronto(true);
+  }, [atual, pronto]);
+
   function sair() {
     if (router.canGoBack()) router.back();
     else router.replace('/categorias');
@@ -54,7 +75,8 @@ export default function NovaCategoria() {
     setSalvando(true);
     setErro(null);
     try {
-      await addCategory({ nome, tipo, cor, icone });
+      if (id) await updateCategory(id, { nome, cor, icone });
+      else await addCategory({ nome, tipo, cor, icone });
       sair();
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
@@ -62,11 +84,40 @@ export default function NovaCategoria() {
     }
   }
 
+  async function alternarArquivo() {
+    if (!atual) return;
+    setSalvando(true);
+    setErro(null);
+    try {
+      await arquivarCategoria(atual.id, !atual.arquivada);
+      sair();
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+      setSalvando(false);
+    }
+  }
+
+  if (editando && !pronto) {
+    return (
+      <View style={[styles.tela, { backgroundColor: t.bg, flex: 1 }]}>
+        <Stack.Screen options={{ title: 'Editar categoria' }} />
+        <Txt variant="sm" color={cats.error || (!cats.loading && !atual) ? 'danger' : 'textMuted'}>
+          {cats.error
+            ? cats.error.message
+            : !cats.loading && !atual
+              ? 'Categoria não encontrada.'
+              : 'Carregando…'}
+        </Txt>
+      </View>
+    );
+  }
+
   return (
     <ScrollView
       style={{ backgroundColor: t.bg }}
       contentContainerStyle={styles.tela}
       keyboardShouldPersistTaps="handled">
+      <Stack.Screen options={{ title: editando ? 'Editar categoria' : 'Nova categoria' }} />
       <Field
         label="Nome"
         value={nome}
@@ -76,23 +127,25 @@ export default function NovaCategoria() {
         erro={tentou && nome.trim() === '' ? 'Dê um nome à categoria.' : null}
       />
 
-      <SectionHeader>Tipo</SectionHeader>
-      <View style={styles.linha}>
-        <Button
-          label="Despesa"
-          size="sm"
-          variant={tipo === 'despesa' ? 'primary' : 'secondary'}
-          onPress={() => setTipo('despesa')}
-          style={styles.flex}
-        />
-        <Button
-          label="Receita"
-          size="sm"
-          variant={tipo === 'receita' ? 'primary' : 'secondary'}
-          onPress={() => setTipo('receita')}
-          style={styles.flex}
-        />
-      </View>
+      {editando ? null : <SectionHeader>Tipo</SectionHeader>}
+      {editando ? null : (
+        <View style={styles.linha}>
+          <Button
+            label="Despesa"
+            size="sm"
+            variant={tipo === 'despesa' ? 'primary' : 'secondary'}
+            onPress={() => setTipo('despesa')}
+            style={styles.flex}
+          />
+          <Button
+            label="Receita"
+            size="sm"
+            variant={tipo === 'receita' ? 'primary' : 'secondary'}
+            onPress={() => setTipo('receita')}
+            style={styles.flex}
+          />
+        </View>
+      )}
 
       <SectionHeader>Cor</SectionHeader>
       <View style={styles.cores}>
@@ -166,13 +219,29 @@ export default function NovaCategoria() {
       ) : null}
 
       <Button
-        label="Salvar categoria"
+        label={editando ? 'Salvar alterações' : 'Salvar categoria'}
         onPress={salvar}
         loading={salvando}
         disabled={salvando}
         size="lg"
         style={{ marginTop: space[4] }}
       />
+      {atual ? (
+        <>
+          <Button
+            label={atual.arquivada ? 'Desarquivar categoria' : 'Arquivar categoria'}
+            variant="secondary"
+            onPress={alternarArquivo}
+            disabled={salvando}
+            style={{ marginTop: space[3] }}
+          />
+          <Txt variant="xs" color="textMuted" style={{ marginTop: space[2] }}>
+            {atual.arquivada
+              ? 'Arquivada: não aparece para escolher nem é sugerida na importação.'
+              : 'Arquivar esconde a categoria das escolhas; lançamentos antigos e relatórios continuam com ela.'}
+          </Txt>
+        </>
+      ) : null}
       <Button label="Cancelar" variant="ghost" onPress={sair} style={{ marginTop: space[2] }} />
     </ScrollView>
   );
@@ -182,8 +251,18 @@ const styles = StyleSheet.create({
   tela: { padding: space[4], paddingBottom: space[8] },
   linha: { flexDirection: 'row', gap: space[2] },
   flex: { flex: 1 },
-  cores: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3], marginTop: space[2] },
-  previa: { flexDirection: 'row', alignItems: 'center', gap: space[3], marginTop: space[4] },
+  cores: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: space[3],
+    marginTop: space[2],
+  },
+  previa: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    marginTop: space[4],
+  },
   marca: {
     width: 24,
     height: 24,

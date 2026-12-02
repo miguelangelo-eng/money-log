@@ -327,6 +327,96 @@ test('pagar a fatura não aumenta o gasto do mês', async () => {
   assert.equal(antes.despesaCents, 30000);
 });
 
+// ------------------------------------------------- editar e arquivar
+
+test('editar conta: nome, tipo e saldo inicial; o saldo de hoje desloca junto', async () => {
+  const { repo, saldo } = ambiente();
+  await repo.addExpense({ amountCents: 30000, accountId: 'a', competencia: '2026-10-01' });
+  await repo.updateAccount('a', { nome: 'Nubank', tipo: 'poupanca', saldoInicialCents: 50000 });
+  const a = (await repo.listAccounts()).find((c) => c.id === 'a')!;
+  assert.equal(a.nome, 'Nubank');
+  assert.equal(a.tipo, 'poupanca');
+  assert.equal(await saldo('a'), 20000);
+});
+
+test('editar conta: nome de outra conta é recusado, o próprio nome não', async () => {
+  const { repo } = ambiente();
+  const b = (await repo.listAccounts()).find((c) => c.id === 'b')!;
+  await assert.rejects(
+    repo.updateAccount('a', { nome: ` ${b.nome.toUpperCase()} `, tipo: 'corrente', saldoInicialCents: 0 }),
+    /Já existe uma conta/,
+  );
+  const a = (await repo.listAccounts()).find((c) => c.id === 'a')!;
+  await repo.updateAccount('a', { nome: a.nome.toLowerCase(), tipo: 'corrente', saldoInicialCents: 0 });
+  await assert.rejects(
+    repo.updateAccount('x', { nome: 'Y', tipo: 'corrente', saldoInicialCents: 0 }),
+    /não encontrada/,
+  );
+});
+
+test('arquivar conta: só com saldo zero', async () => {
+  const { repo } = ambiente();
+  await assert.rejects(repo.arquivarConta('a', true), /saldo zero/);
+  await repo.arquivarConta('b', true);
+  assert.equal((await repo.listAccounts()).find((c) => c.id === 'b')!.arquivada, true);
+  await repo.arquivarConta('b', false);
+  assert.equal((await repo.listAccounts()).find((c) => c.id === 'b')!.arquivada, false);
+});
+
+test('arquivar conta: recusado com lançamento previsto ou cartão pagando por ela', async () => {
+  const amb = ambiente();
+  const futura = await amb.repo.addExpense({ amountCents: 1000, accountId: 'b', competencia: '2026-11-05' });
+  await assert.rejects(amb.repo.arquivarConta('b', true), /1 lançamento previsto/);
+  await amb.repo.deleteTransaction(futura);
+
+  const card = await amb.cartoes.addCard({
+    nome: 'Roxinho',
+    limiteCents: 0,
+    diaFechamento: 28,
+    diaVencimento: 10,
+    contaPagamentoId: 'b',
+  });
+  await assert.rejects(amb.repo.arquivarConta('b', true), /"Roxinho" é pago por esta conta/);
+  await amb.cartoes.arquivarCartao(card, true, HOJE);
+  await amb.repo.arquivarConta('b', true);
+});
+
+test('editar categoria: nome, cor e ícone; nome repetido no mesmo tipo é recusado', async () => {
+  const { repo } = ambiente();
+  await repo.updateCategory('mercado', { nome: 'Supermercado', cor: '#008300', icone: 'cart' });
+  const c = (await repo.listCategories()).find((x) => x.id === 'mercado')!;
+  assert.deepEqual([c.nome, c.cor, c.icone, c.tipo], ['Supermercado', '#008300', 'cart', 'despesa']);
+  await assert.rejects(
+    repo.updateCategory('lazer', { nome: 'supermercado', cor: '#008300', icone: 'cart' }),
+    /Já existe uma categoria de despesa/,
+  );
+  // Mesmo nome em outro tipo pode.
+  await repo.updateCategory('salario', { nome: 'Supermercado', cor: '#008300', icone: 'cart' });
+  await assert.rejects(repo.updateCategory('mercado', { nome: 'X', cor: 'verde', icone: 'cart' }), /Cor/);
+  await assert.rejects(repo.updateCategory('mercado', { nome: 'X', cor: '#008300', icone: 'nada' }), /Ícone/);
+});
+
+test('arquivar categoria: o relatório continua com o nome e dá para desarquivar', async () => {
+  const { repo } = ambiente();
+  await repo.addExpense({ amountCents: 1000, accountId: 'a', categoryId: 'lazer', competencia: '2026-10-01' });
+  await repo.arquivarCategoria('lazer', true);
+  assert.equal((await repo.listCategories()).find((c) => c.id === 'lazer')!.arquivada, true);
+  const [fatia] = await repo.expensesByCategory('2026-10-01');
+  assert.equal(fatia.nome, 'Cat lazer');
+  await repo.arquivarCategoria('lazer', false);
+  assert.equal((await repo.listCategories()).find((c) => c.id === 'lazer')!.arquivada, false);
+});
+
+test('editar e arquivar de outro usuário é recusado', async () => {
+  const { repo } = ambiente();
+  await assert.rejects(repo.arquivarConta('b', true, U2), /não encontrada/);
+  await assert.rejects(repo.arquivarCategoria('lazer', true, U2), /não encontrada/);
+  await assert.rejects(
+    repo.updateCategory('lazer', { nome: 'X', cor: '#008300', icone: 'tag' }, U2),
+    /não encontrada/,
+  );
+});
+
 // --------------------------------------------------------------- isolamento
 
 test('isolamento: outro usuário não lê, não edita e não exclui', async () => {

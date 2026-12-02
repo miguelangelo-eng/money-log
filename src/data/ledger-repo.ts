@@ -19,6 +19,7 @@ import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, sql } from 'drizzl
 import {
   accounts,
   categories,
+  creditCards,
   invoices,
   profiles,
   transactions,
@@ -192,6 +193,82 @@ export function createLedgerRepo({ db, newId, nowIso, userId: padrao, hoje }: Le
       .get();
     if (!c) throw new Error('Categoria não encontrada.');
     if (c.tipo !== tipo) throw new Error(`Essa categoria é de ${c.tipo}, não de ${tipo}.`);
+  }
+
+  /** Somas por conta, tipo e "pago" — a entrada de saldoDaConta. */
+  function linhasAgregadas(q: Q, userId: string): LinhaAgregada[] {
+    return q
+      .select({
+        accountId: transactions.accountId,
+        transferAccountId: transactions.transferAccountId,
+        kind: transactions.kind,
+        pago: transactions.pago,
+        total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)`,
+      })
+      .from(transactions)
+      .where(and(eq(transactions.userId, userId), isNull(transactions.deletedAt)))
+      .groupBy(
+        transactions.accountId,
+        transactions.transferAccountId,
+        transactions.kind,
+        transactions.pago,
+      )
+      .all()
+      .map((r) => ({
+        accountId: r.accountId,
+        transferAccountId: r.transferAccountId,
+        kind: r.kind,
+        pago: Boolean(r.pago),
+        total: Number(r.total),
+      }));
+  }
+
+  function categoriaDoUsuario(q: Q, id: string, userId: string): Category {
+    const c = q
+      .select()
+      .from(categories)
+      .where(and(eq(categories.id, id), eq(categories.userId, userId), isNull(categories.deletedAt)))
+      .get();
+    if (!c) throw new Error('Categoria não encontrada.');
+    return c;
+  }
+
+  /** Nome já usado por OUTRA conta (sem diferenciar maiúsculas). */
+  function nomeDeContaRepetido(q: Q, nome: string, userId: string, exceto?: string): boolean {
+    return q
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(
+        and(
+          eq(accounts.userId, userId),
+          isNull(accounts.deletedAt),
+          sql`lower(${accounts.nome}) = lower(${nome})`,
+        ),
+      )
+      .all()
+      .some((x) => x.id !== exceto);
+  }
+
+  function nomeDeCategoriaRepetido(
+    q: Q,
+    nome: string,
+    tipo: 'despesa' | 'receita',
+    userId: string,
+    exceto?: string,
+  ): boolean {
+    return q
+      .select({ id: categories.id })
+      .from(categories)
+      .where(
+        and(
+          eq(categories.userId, userId),
+          eq(categories.tipo, tipo),
+          isNull(categories.deletedAt),
+          sql`lower(${categories.nome}) = lower(${nome})`,
+        ),
+      )
+      .all()
+      .some((x) => x.id !== exceto);
   }
 
   function buscar(q: Q, id: string, userId: string): Transaction | undefined {
@@ -602,32 +679,7 @@ export function createLedgerRepo({ db, newId, nowIso, userId: padrao, hoje }: Le
         .orderBy(accounts.nome)
         .all();
 
-      const rows = db
-        .select({
-          accountId: transactions.accountId,
-          transferAccountId: transactions.transferAccountId,
-          kind: transactions.kind,
-          pago: transactions.pago,
-          total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)`,
-        })
-        .from(transactions)
-        .where(and(eq(transactions.userId, userId), isNull(transactions.deletedAt)))
-        .groupBy(
-          transactions.accountId,
-          transactions.transferAccountId,
-          transactions.kind,
-          transactions.pago,
-        )
-        .all();
-
-      const linhas: LinhaAgregada[] = rows.map((r) => ({
-        accountId: r.accountId,
-        transferAccountId: r.transferAccountId,
-        kind: r.kind,
-        pago: Boolean(r.pago),
-        total: Number(r.total),
-      }));
-
+      const linhas = linhasAgregadas(db, userId);
       return contas.map((c) => ({
         ...c,
         saldoCents: saldoDaConta(c.id, c.saldoInicialCents, linhas),
@@ -647,18 +699,7 @@ export function createLedgerRepo({ db, newId, nowIso, userId: padrao, hoje }: Le
 
       // O índice único do SQLite diferencia maiúsculas; "Nubank" e "nubank"
       // como duas contas só confundem.
-      const repetida = db
-        .select({ id: accounts.id })
-        .from(accounts)
-        .where(
-          and(
-            eq(accounts.userId, userId),
-            isNull(accounts.deletedAt),
-            sql`lower(${accounts.nome}) = lower(${nome})`,
-          ),
-        )
-        .get();
-      if (repetida) throw new Error(`Já existe uma conta chamada "${nome}".`);
+      if (nomeDeContaRepetido(db, nome, userId)) throw new Error(`Já existe uma conta chamada "${nome}".`);
 
       const ts = nowIso();
       const id = newId();
@@ -691,19 +732,7 @@ export function createLedgerRepo({ db, newId, nowIso, userId: padrao, hoje }: Le
       const icone = input.icone ?? ICONE_PADRAO;
       if (!iconeValido(icone)) throw new Error('Ícone inválido.');
 
-      const repetida = db
-        .select({ id: categories.id })
-        .from(categories)
-        .where(
-          and(
-            eq(categories.userId, userId),
-            eq(categories.tipo, input.tipo),
-            isNull(categories.deletedAt),
-            sql`lower(${categories.nome}) = lower(${nome})`,
-          ),
-        )
-        .get();
-      if (repetida) throw new Error(`Já existe uma categoria de ${input.tipo} chamada "${nome}".`);
+      if (nomeDeCategoriaRepetido(db, nome, input.tipo, userId)) throw new Error(`Já existe uma categoria de ${input.tipo} chamada "${nome}".`);
 
       const ts = nowIso();
       const id = newId();
@@ -723,6 +752,112 @@ export function createLedgerRepo({ db, newId, nowIso, userId: padrao, hoje }: Le
     },
 
     // ----------------------------------------------------------- lançamentos
+
+    /** Edita nome, tipo e saldo inicial. O saldo inicial é o ponto de
+     *  partida: mudá-lo desloca o saldo de hoje pela mesma diferença. */
+    async updateAccount(
+      id: string,
+      input: { nome: string; tipo: TipoConta; saldoInicialCents: Cents },
+      userId = padrao,
+    ): Promise<void> {
+      const nome = input.nome.trim();
+      if (nome === '') throw new Error('Dê um nome à conta.');
+      if (!TIPOS_CONTA.includes(input.tipo)) throw new Error('Tipo de conta inválido.');
+      if (!Number.isInteger(input.saldoInicialCents)) throw new Error('Saldo inicial inválido.');
+      db.transaction((tx) => {
+        contaDoUsuario(tx, id, userId);
+        if (nomeDeContaRepetido(tx, nome, userId, id)) {
+          throw new Error(`Já existe uma conta chamada "${nome}".`);
+        }
+        tx.update(accounts)
+          .set({ nome, tipo: input.tipo, saldoInicialCents: input.saldoInicialCents, updatedAt: nowIso() })
+          .where(eq(accounts.id, id))
+          .run();
+      });
+    },
+
+    /** Arquivar tira a conta das listas de escolha; o histórico fica. Só com
+     *  saldo zero, nada previsto e nenhum cartão pagando por ela — senão o
+     *  total das contas mentiria, ou uma recorrência continuaria caindo numa
+     *  conta escondida. Ver nota [Q] em replica/schema.sql. */
+    async arquivarConta(id: string, arquivada: boolean, userId = padrao): Promise<void> {
+      db.transaction((tx) => {
+        const conta = contaDoUsuario(tx, id, userId);
+        if (arquivada) {
+          const saldo = saldoDaConta(id, conta.saldoInicialCents, linhasAgregadas(tx, userId));
+          if (saldo !== 0) {
+            throw new Error('Só dá para arquivar conta com saldo zero. Transfira o que sobrou antes.');
+          }
+          const previstos = tx
+            .select({ n: sql<number>`count(*)` })
+            .from(transactions)
+            .where(
+              and(
+                eq(transactions.userId, userId),
+                isNull(transactions.deletedAt),
+                eq(transactions.pago, false),
+                sql`(${transactions.accountId} = ${id} or ${transactions.transferAccountId} = ${id})`,
+              ),
+            )
+            .get();
+          const n = Number(previstos?.n ?? 0);
+          if (n > 0) {
+            throw new Error(
+              `Esta conta tem ${n} ${n === 1 ? 'lançamento previsto' : 'lançamentos previstos'}. ` +
+                'Exclua ou mude de conta antes de arquivar.',
+            );
+          }
+          const cartao = tx
+            .select({ nome: creditCards.nome })
+            .from(creditCards)
+            .where(
+              and(
+                eq(creditCards.userId, userId),
+                isNull(creditCards.deletedAt),
+                eq(creditCards.arquivado, false),
+                eq(creditCards.contaPagamentoId, id),
+              ),
+            )
+            .get();
+          if (cartao) {
+            throw new Error(`O cartão "${cartao.nome}" é pago por esta conta. Troque a conta dele antes.`);
+          }
+        }
+        tx.update(accounts).set({ arquivada, updatedAt: nowIso() }).where(eq(accounts.id, id)).run();
+      });
+    },
+
+    /** Edita nome, cor e ícone. O tipo não muda: os lançamentos dela são
+     *  daquele tipo, e a regra [T] exige que batam. */
+    async updateCategory(
+      id: string,
+      input: { nome: string; cor: string; icone: string },
+      userId = padrao,
+    ): Promise<void> {
+      const nome = input.nome.trim();
+      if (nome === '') throw new Error('Dê um nome à categoria.');
+      if (!/^#[0-9a-fA-F]{6}$/.test(input.cor)) throw new Error('Cor inválida.');
+      if (!iconeValido(input.icone)) throw new Error('Ícone inválido.');
+      db.transaction((tx) => {
+        const c = categoriaDoUsuario(tx, id, userId);
+        if (nomeDeCategoriaRepetido(tx, nome, c.tipo, userId, id)) {
+          throw new Error(`Já existe uma categoria de ${c.tipo} chamada "${nome}".`);
+        }
+        tx.update(categories)
+          .set({ nome, cor: input.cor, icone: input.icone, updatedAt: nowIso() })
+          .where(eq(categories.id, id))
+          .run();
+      });
+    },
+
+    /** Categoria arquivada some das listas de escolha; lançamentos antigos e
+     *  relatórios continuam com o nome dela. */
+    async arquivarCategoria(id: string, arquivada: boolean, userId = padrao): Promise<void> {
+      db.transaction((tx) => {
+        categoriaDoUsuario(tx, id, userId);
+        tx.update(categories).set({ arquivada, updatedAt: nowIso() }).where(eq(categories.id, id)).run();
+      });
+    },
 
     async addExpense(input: NovaDespesa, userId = padrao): Promise<string> {
       return db.transaction((tx) => inserirSimples(tx, 'despesa', input, userId));

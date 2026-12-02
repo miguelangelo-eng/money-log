@@ -117,6 +117,9 @@ export const categories = sqliteTable(
     icone: text('icone').notNull().default('tag'),
     cor: text('cor').notNull().default('#888888'),
     parentId: text('parent_id'),
+    /** Some das listas de escolha; o histórico e os relatórios continuam
+     *  com o nome. Ver nota [Q] em replica/schema.sql. */
+    arquivada: integer('arquivada', { mode: 'boolean' }).notNull().default(false),
     ...stamps(),
   },
   (t) => [

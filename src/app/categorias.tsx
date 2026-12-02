@@ -1,4 +1,5 @@
-/** S13 — Categorias, separadas por tipo. */
+/** S13 — Categorias, separadas por tipo. Tocar edita; as arquivadas ficam
+ *  no fim de cada tipo, apagadas. */
 
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -34,12 +35,27 @@ export default function Categorias() {
           <SectionHeader>{tipo === 'despesa' ? 'Despesas' : 'Receitas'}</SectionHeader>
           {lista
             .filter((c) => c.tipo === tipo)
+            .sort((a, b) => Number(a.arquivada) - Number(b.arquivada))
             .map((c) => (
-              <Row key={c.id} accessibilityLabel={`${c.nome}, categoria de ${tipo}`}>
+              <Row
+                key={c.id}
+                onPress={() =>
+                  router.push({
+                    pathname: '/categoria-nova',
+                    params: { id: c.id },
+                  })
+                }
+                accessibilityLabel={`${c.nome}, categoria de ${tipo}${c.arquivada ? ', arquivada' : ''}. Tocar para editar`}
+                style={c.arquivada ? { opacity: 0.55 } : null}>
                 <IconeCategoria icone={c.icone} cor={c.cor} />
                 <Txt variant="base" style={{ flex: 1 }} numberOfLines={1}>
                   {c.nome}
                 </Txt>
+                {c.arquivada ? (
+                  <Txt variant="xs" color="textMuted">
+                    arquivada
+                  </Txt>
+                ) : null}
               </Row>
             ))}
           <Button

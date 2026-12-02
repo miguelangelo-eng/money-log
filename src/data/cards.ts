@@ -198,6 +198,32 @@ function validarDia(nome: string, v: number) {
 export function createCardsRepo({ db, newId, nowIso, userId: padrao }: CardsDeps) {
   // ---------------------------------------------------------------- leitura
 
+  /** Regras comuns a cadastrar e editar. Devolve o nome aparado. */
+  function validarCartao(q: Q, input: NovoCartao, userId: string): string {
+    const nome = input.nome.trim();
+    if (nome.length === 0) throw new Error('Dê um nome ao cartão.');
+    validarDia('dia de fechamento', input.diaFechamento);
+    validarDia('dia de vencimento', input.diaVencimento);
+    if (!Number.isInteger(input.limiteCents) || input.limiteCents < 0) {
+      throw new Error('O limite não pode ser negativo.');
+    }
+    if (input.contaPagamentoId) {
+      const conta = q
+        .select({ id: accounts.id })
+        .from(accounts)
+        .where(
+          and(
+            eq(accounts.id, input.contaPagamentoId),
+            eq(accounts.userId, userId),
+            isNull(accounts.deletedAt),
+          ),
+        )
+        .get();
+      if (!conta) throw new Error('Conta de pagamento não encontrada.');
+    }
+    return nome;
+  }
+
   function buscarCartao(q: Q, cardId: string, userId: string): CreditCard | undefined {
     return q
       .select()
@@ -504,28 +530,7 @@ export function createCardsRepo({ db, newId, nowIso, userId: padrao }: CardsDeps
     },
 
     async addCard(input: NovoCartao, userId = padrao): Promise<string> {
-      const nome = input.nome.trim();
-      if (nome.length === 0) throw new Error('Dê um nome ao cartão.');
-      validarDia('dia de fechamento', input.diaFechamento);
-      validarDia('dia de vencimento', input.diaVencimento);
-      if (!Number.isInteger(input.limiteCents) || input.limiteCents < 0) {
-        throw new Error('O limite não pode ser negativo.');
-      }
-
-      if (input.contaPagamentoId) {
-        const conta = db
-          .select({ id: accounts.id })
-          .from(accounts)
-          .where(
-            and(
-              eq(accounts.id, input.contaPagamentoId),
-              eq(accounts.userId, userId),
-              isNull(accounts.deletedAt),
-            ),
-          )
-          .get();
-        if (!conta) throw new Error('Conta de pagamento não encontrada.');
-      }
+      const nome = validarCartao(db, input, userId);
 
       const ts = nowIso();
       const id = newId();
@@ -545,6 +550,67 @@ export function createCardsRepo({ db, newId, nowIso, userId: padrao }: CardsDeps
         })
         .run();
       return id;
+    },
+
+    /** Cartões arquivados, para a tela poder desarquivar. */
+    async listArchivedCards(userId = padrao): Promise<CreditCard[]> {
+      return db
+        .select()
+        .from(creditCards)
+        .where(
+          and(
+            eq(creditCards.userId, userId),
+            isNull(creditCards.deletedAt),
+            eq(creditCards.arquivado, true),
+          ),
+        )
+        .orderBy(asc(creditCards.nome))
+        .all();
+    },
+
+    /** Edita o cartão. Fechamento e vencimento novos valem para as faturas
+     *  que ainda vão ser criadas: a fatura já gravada guarda as datas dela e
+     *  as compras que já caíram nela (nota [F] do schema.sql). */
+    async updateCard(cardId: string, input: NovoCartao, userId = padrao): Promise<void> {
+      db.transaction((tx) => {
+        if (!buscarCartao(tx, cardId, userId)) throw new Error('Cartão não encontrado.');
+        const nome = validarCartao(tx, input, userId);
+        tx.update(creditCards)
+          .set({
+            nome,
+            limiteCents: input.limiteCents,
+            diaFechamento: input.diaFechamento,
+            diaVencimento: input.diaVencimento,
+            contaPagamentoId: input.contaPagamentoId,
+            updatedAt: nowIso(),
+          })
+          .where(eq(creditCards.id, cardId))
+          .run();
+      });
+    },
+
+    /** Arquivar some com o cartão da lista e das escolhas. Só sem fatura
+     *  devendo (inclusive parcelas futuras): senão o que falta pagar sumiria
+     *  da vista. Ver nota [Q] em replica/schema.sql. */
+    async arquivarCartao(cardId: string, arquivado: boolean, hoje: CivilDate, userId = padrao): Promise<void> {
+      db.transaction((tx) => {
+        if (!buscarCartao(tx, cardId, userId)) throw new Error('Cartão não encontrado.');
+        if (arquivado) {
+          const devendo = faturasDoCartao(cardId, userId, hoje, tx).find(
+            (f) => f.status !== 'paga' && f.devidoCents > 0,
+          );
+          if (devendo) {
+            throw new Error(
+              `A fatura de ${mesPorExtenso(devendo.mesReferencia)} ainda tem valor a pagar. ` +
+                'Só dá para arquivar cartão sem nada devendo.',
+            );
+          }
+        }
+        tx.update(creditCards)
+          .set({ arquivado, updatedAt: nowIso() })
+          .where(eq(creditCards.id, cardId))
+          .run();
+      });
     },
 
     /** Compra no cartão. Uma linha por parcela, cada uma já ligada à sua

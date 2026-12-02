@@ -13,6 +13,8 @@ import {
   Card,
   EmptyState,
   ProgressBar,
+  Row,
+  SectionHeader,
   Txt,
 } from '@/components/ui/primitives';
 import { diaMes, mesCurto, ROTULO_STATUS } from '@/components/ui/widgets';
@@ -27,6 +29,7 @@ export default function Cartoes() {
   const router = useRouter();
   const hoje = today();
   const resumo = useAsync(() => cards.summaries(hoje), ['cartoes', hoje]);
+  const arquivados = useAsync(() => cards.listArchivedCards(), ['cartoes-arquivados']);
 
   if (resumo.error) {
     return (
@@ -138,6 +141,25 @@ export default function Cartoes() {
           onPress={() => router.push('/cartao-novo')}
           style={{ marginTop: space[3] }}
         />
+      ) : null}
+
+      {(arquivados.data?.length ?? 0) > 0 ? (
+        <>
+          <SectionHeader>Arquivados</SectionHeader>
+          {(arquivados.data ?? []).map((c) => (
+            <Row
+              key={c.id}
+              onPress={() => router.push({ pathname: '/cartao-novo', params: { id: c.id } })}
+              accessibilityLabel={`${c.nome}, arquivado. Tocar para editar ou desarquivar`}>
+              <Txt variant="base" color="textMuted" style={styles.flex} numberOfLines={1}>
+                {c.nome}
+              </Txt>
+              <Txt variant="xs" color="textMuted">
+                arquivado
+              </Txt>
+            </Row>
+          ))}
+        </>
       ) : null}
     </ScrollView>
   );

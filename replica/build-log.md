@@ -718,3 +718,27 @@ do extrato; saldo da conta igual ao do banco a menos de R$ 44,78 constantes
 — o saldo de antes de 01/08, que o ajuste de saldo inicial resolve.
 
 Testes: 200. Mutações nas regras novas: todas mortas.
+
+## 2026-12-02 — Editar e arquivar contas, cartões e categorias
+
+Primeiro passo do escopo novo (editar/arquivar, busca, resumo em duas
+visões + anual, gastos fixos, modo privacidade).
+
+- Conta e cartão já tinham `arquivada`/`arquivado` no banco, sem tela.
+  Categoria ganhou a coluna (migração 0004 e `supabase/arquivar.sql`).
+- O formulário de cadastro serve para editar (`?id=`). Arquivar é um botão
+  no mesmo formulário; os arquivados aparecem numa seção à parte (contas,
+  cartões) ou apagados no fim da lista (categorias).
+- Regras no repositório, não na tela: conta arquiva só com saldo zero, sem
+  lançamento previsto e sem cartão pagando por ela; cartão só sem fatura
+  devendo (inclusive parcela futura). O tipo da categoria não muda (regra
+  [T]).
+- Fechamento novo do cartão vale para a próxima fatura criada; a fatura já
+  gravada fica com as datas dela.
+- Listas de escolha escondem os arquivados, exceto o que o lançamento em
+  edição já usa. A importação não sugere categoria arquivada (o histórico
+  cai no palpite por palavra).
+
+Testes: 215 (+ editar/arquivar no repositório, no cartão, na importação e
+ida e volta pelo servidor). Mutações: sem o filtro na importação e sem a
+coluna no servidor, os testes falham.

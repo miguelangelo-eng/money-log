@@ -216,6 +216,42 @@ test('reinstalar e logar traz tudo de volta, igual ao que estava na tela', async
   assert.equal(depois.fila(), 0, 'aplicar o pull não pode reenfileirar o que veio do servidor');
 });
 
+test('arquivar e editar conta, cartão e categoria chegam ao aparelho reinstalado', async () => {
+  const { pg, ana } = await servidor();
+  const antes = aparelho(pg, ana);
+  assert.equal(await antes.sync.prepararAparelho(ana), 'novo');
+  await antes.repo.ensureSeed();
+  const [mercado] = await antes.repo.listCategories('despesa');
+  await antes.repo.updateCategory(mercado.id, { nome: 'Supermercado', cor: '#008300', icone: 'cart' });
+  await antes.repo.arquivarCategoria(mercado.id, true);
+  const sobra = await antes.repo.addAccount({ nome: 'Antiga', tipo: 'corrente', saldoInicialCents: 0 });
+  await antes.repo.arquivarConta(sobra, true);
+  const card = await antes.cartoes.addCard({
+    nome: 'Cartão',
+    limiteCents: 0,
+    diaFechamento: 28,
+    diaVencimento: 10,
+    contaPagamentoId: null,
+  });
+  await antes.cartoes.updateCard(card, {
+    nome: 'Velho',
+    limiteCents: 0,
+    diaFechamento: 3,
+    diaVencimento: 10,
+    contaPagamentoId: null,
+  });
+  await antes.cartoes.arquivarCartao(card, true, HOJE);
+  await antes.sincronizar();
+
+  const depois = aparelho(pg, ana);
+  assert.equal(await depois.sync.prepararAparelho(ana), 'baixou_da_nuvem');
+  const cat = (await depois.repo.listCategories()).find((c) => c.id === mercado.id)!;
+  assert.deepEqual([cat.nome, cat.arquivada], ['Supermercado', true]);
+  assert.equal((await depois.repo.listAccounts()).find((c) => c.id === sobra)!.arquivada, true);
+  const [velho] = await depois.cartoes.listArchivedCards();
+  assert.deepEqual([velho.id, velho.nome, velho.diaFechamento], [card, 'Velho', 3]);
+});
+
 test('o eco do próprio push não volta para a fila', async () => {
   const { pg, ana } = await servidor();
   const cel = aparelho(pg, ana);

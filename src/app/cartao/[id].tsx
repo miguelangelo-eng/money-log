@@ -34,7 +34,9 @@ export default function Fatura() {
 
   const cartao = useAsync(() => cards.getCard(id), ['cartao', id]);
   const faturas = useAsync(() => cards.invoices(id, hoje), ['faturas', id, hoje]);
-  const contas = useAsync(() => listAccounts(), ['contas']);
+  const todasContas = useAsync(() => listAccounts(), ['contas']);
+  // Conta arquivada não paga fatura (nota [Q] do schema.sql).
+  const contas = { data: todasContas.data?.filter((c) => !c.arquivada) ?? null };
   const cats = useAsync(() => listCategories(), ['cats']);
 
   const [escolhida, setEscolhida] = useState<number | null>(null);
@@ -120,7 +122,19 @@ export default function Fatura() {
 
   return (
     <ScrollView style={{ backgroundColor: t.bg }} contentContainerStyle={styles.tela}>
-      <Stack.Screen options={{ title: titulo }} />
+      <Stack.Screen
+        options={{
+          title: titulo,
+          headerRight: () => (
+            <Button
+              label="Editar"
+              variant="ghost"
+              size="sm"
+              onPress={() => router.push({ pathname: '/cartao-novo', params: { id } })}
+            />
+          ),
+        }}
+      />
 
       {faturas.loading && !faturas.data ? (
         <Txt variant="sm" color="textMuted">

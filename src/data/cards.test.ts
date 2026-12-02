@@ -383,3 +383,74 @@ test('pagamento antecipado que cobre o gasto não fecha a fatura: compra nova ai
   const [g] = await repo.invoices(card, '2026-10-29');
   assert.deepEqual([g.status, g.pagoCents, g.devidoCents], ['paga', 1500, 0]);
 });
+
+// ------------------------------------------------- editar e arquivar
+
+test('editar cartão: fechamento novo vale para fatura nova; a já criada fica', async () => {
+  const amb = ambiente();
+  const card = await amb.repo.addCard({
+    nome: 'Cartão',
+    limiteCents: 100000,
+    diaFechamento: 28,
+    diaVencimento: 10,
+    contaPagamentoId: 'conta-u1',
+  });
+  await amb.repo.addCardPurchase({ cardId: card, amountCents: 1000, competencia: '2026-10-05', parcelas: 1 });
+  await amb.repo.updateCard(card, {
+    nome: 'Roxinho',
+    limiteCents: 200000,
+    diaFechamento: 3,
+    diaVencimento: 10,
+    contaPagamentoId: 'conta-u1',
+  });
+  const c = (await amb.repo.getCard(card))!;
+  assert.deepEqual([c.nome, c.limiteCents, c.diaFechamento], ['Roxinho', 200000, 3]);
+
+  // Compra depois do dia 3 de novembro: fatura de dezembro, fechando dia 3.
+  await amb.repo.addCardPurchase({ cardId: card, amountCents: 2000, competencia: '2026-11-10', parcelas: 1 });
+  const faturas = await amb.repo.invoices(card, '2026-11-10');
+  const out = faturas.find((f) => f.mesReferencia === '2026-10-01')!;
+  const dez = faturas.find((f) => f.mesReferencia === '2026-12-01')!;
+  assert.equal(out.dataFechamento, '2026-10-28');
+  assert.equal(out.totalCents, 1000);
+  assert.equal(dez.dataFechamento, '2026-12-03');
+  assert.equal(dez.totalCents, 2000);
+});
+
+test('editar cartão: dia inválido ou conta de outro usuário é recusado', async () => {
+  const amb = ambiente();
+  const card = await amb.repo.addCard({
+    nome: 'Cartão',
+    limiteCents: 0,
+    diaFechamento: 28,
+    diaVencimento: 10,
+    contaPagamentoId: 'conta-u1',
+  });
+  const base = { nome: 'C', limiteCents: 0, diaFechamento: 28, diaVencimento: 10, contaPagamentoId: 'conta-u1' };
+  await assert.rejects(amb.repo.updateCard(card, { ...base, diaFechamento: 32 }), /entre 1 e 31/);
+  await assert.rejects(amb.repo.updateCard(card, { ...base, contaPagamentoId: 'conta-u2' }), /Conta de pagamento/);
+  await assert.rejects(amb.repo.updateCard('nao-existe', base), /não encontrado/);
+});
+
+test('arquivar cartão: só sem fatura devendo; arquivado sai da lista e volta', async () => {
+  const amb = ambiente();
+  const card = await amb.repo.addCard({
+    nome: 'Cartão',
+    limiteCents: 0,
+    diaFechamento: 28,
+    diaVencimento: 10,
+    contaPagamentoId: 'conta-u1',
+  });
+  await amb.repo.addCardPurchase({ cardId: card, amountCents: 1000, competencia: '2026-10-05', parcelas: 1 });
+  await assert.rejects(amb.repo.arquivarCartao(card, true, '2026-10-29'), /outubro de 2026 ainda tem valor/);
+
+  const [f] = await amb.repo.invoices(card, '2026-10-29');
+  await amb.repo.payInvoice({ invoiceId: f.id!, accountId: 'conta-u1', data: '2026-10-29' });
+  await amb.repo.arquivarCartao(card, true, '2026-10-29');
+  assert.deepEqual(await amb.repo.listCards(), []);
+  assert.deepEqual((await amb.repo.listArchivedCards()).map((c) => c.id), [card]);
+
+  await amb.repo.arquivarCartao(card, false, '2026-10-29');
+  assert.deepEqual((await amb.repo.listCards()).map((c) => c.id), [card]);
+  assert.deepEqual(await amb.repo.listArchivedCards(), []);
+});

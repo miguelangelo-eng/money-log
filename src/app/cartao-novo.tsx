@@ -1,13 +1,16 @@
-/** S11 — Cadastrar cartão.
+/** S11 — Cadastrar cartão, ou editar um (com `?id=`).
+ *
+ *  Na edição, fechamento e vencimento novos valem para as faturas que ainda
+ *  vão ser criadas; as que já existem guardam as datas delas.
  *
  *  Além do formulário, uma prévia ao vivo: em que fatura uma compra de hoje
  *  entraria e quando ela vence. O erro mais comum aqui é inverter
  *  fechamento e vencimento, e a prévia o torna visível antes de salvar.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 
 import { Button, Card, Field, SectionHeader, Txt } from '@/components/ui/primitives';
 import { MoneyInput } from '@/components/ui/money-input';
@@ -28,6 +31,11 @@ function dia(txt: string): number | null {
 export default function NovoCartao() {
   const t = useTheme();
   const router = useRouter();
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const editando = !!id;
+  const existente = useAsync(() => (id ? cards.getCard(id) : Promise.resolve(null)), ['cartao-edit', id ?? null]);
+  const atual = existente.data;
+  const [pronto, setPronto] = useState(!editando);
 
   const [nome, setNome] = useState('');
   const [limite, setLimite] = useState(0);
@@ -39,7 +47,22 @@ export default function NovoCartao() {
   const [erro, setErro] = useState<string | null>(null);
 
   const contas = useAsync(() => listAccounts(), ['contas']);
-  const contaEfetiva = contaId ?? contas.data?.[0]?.id ?? null;
+  // Conta arquivada não se escolhe, a não ser a que já paga este cartão.
+  const opcoesConta = (contas.data ?? []).filter(
+    (c) => !c.arquivada || c.id === atual?.contaPagamentoId,
+  );
+  const contaEfetiva = contaId ?? opcoesConta[0]?.id ?? null;
+
+  // Preenche uma vez, quando o cartão chega.
+  useEffect(() => {
+    if (!atual || pronto) return;
+    setNome(atual.nome);
+    setLimite(atual.limiteCents);
+    setFechamentoTxt(String(atual.diaFechamento));
+    setVencimentoTxt(String(atual.diaVencimento));
+    setContaId(atual.contaPagamentoId);
+    setPronto(true);
+  }, [atual, pronto]);
 
   const fechamento = dia(fechamentoTxt);
   const vencimento = dia(vencimentoTxt);
@@ -66,13 +89,15 @@ export default function NovoCartao() {
     setSalvando(true);
     setErro(null);
     try {
-      await cards.addCard({
+      const input = {
         nome,
         limiteCents: limite,
         diaFechamento: fechamento,
         diaVencimento: vencimento,
         contaPagamentoId: contaEfetiva,
-      });
+      };
+      if (id) await cards.updateCard(id, input);
+      else await cards.addCard(input);
       sair();
     } catch (e) {
       setErro(e instanceof Error ? e.message : String(e));
@@ -80,11 +105,48 @@ export default function NovoCartao() {
     }
   }
 
+  async function alternarArquivo() {
+    if (!atual) return;
+    setSalvando(true);
+    setErro(null);
+    try {
+      await cards.arquivarCartao(atual.id, !atual.arquivado, today());
+      // Arquivado sai da lista de cartões: volta para ela, não para a fatura.
+      router.replace('/cartoes');
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : String(e));
+      setSalvando(false);
+    }
+  }
+
+  if (editando && !pronto) {
+    return (
+      <View style={[styles.tela, { backgroundColor: t.bg, flex: 1 }]}>
+        <Stack.Screen options={{ title: 'Editar cartão' }} />
+        <Txt
+          variant="sm"
+          color={existente.error || (!existente.loading && !atual) ? 'danger' : 'textMuted'}>
+          {existente.error
+            ? existente.error.message
+            : !existente.loading && !atual
+              ? 'Cartão não encontrado.'
+              : 'Carregando…'}
+        </Txt>
+      </View>
+    );
+  }
+
+  const mudouCiclo =
+    !!atual &&
+    ((fechamento !== null && fechamento !== atual.diaFechamento) ||
+      (vencimento !== null && vencimento !== atual.diaVencimento));
+
   return (
     <ScrollView
       style={{ backgroundColor: t.bg }}
       contentContainerStyle={styles.tela}
       keyboardShouldPersistTaps="handled">
+      <Stack.Screen options={{ title: editando ? 'Editar cartão' : 'Novo cartão' }} />
       <Field
         label="Nome do cartão"
         value={nome}
@@ -133,14 +195,20 @@ export default function NovoCartao() {
               {`Nos meses sem dia ${fechamento}, a fatura fecha no último dia do mês.`}
             </Txt>
           ) : null}
+          {mudouCiclo ? (
+            <Txt variant="xs" color="textMuted" style={{ marginTop: space[2] }}>
+              As faturas que já existem ficam com as datas delas; os dias novos valem a partir da
+              próxima fatura criada.
+            </Txt>
+          ) : null}
         </Card>
       ) : null}
 
-      {(contas.data?.length ?? 0) > 0 ? (
+      {opcoesConta.length > 0 ? (
         <>
           <SectionHeader>Conta que paga a fatura</SectionHeader>
           <OptionList
-            itens={contas.data ?? []}
+            itens={opcoesConta}
             selecionadoId={contaEfetiva}
             rotulo={(c) => c.nome}
             onSelect={(c) => setContaId(c.id)}
@@ -155,13 +223,29 @@ export default function NovoCartao() {
       ) : null}
 
       <Button
-        label="Salvar cartão"
+        label={editando ? 'Salvar alterações' : 'Salvar cartão'}
         onPress={salvar}
         loading={salvando}
         disabled={salvando}
         size="lg"
         style={{ marginTop: space[4] }}
       />
+      {atual ? (
+        <>
+          <Button
+            label={atual.arquivado ? 'Desarquivar cartão' : 'Arquivar cartão'}
+            variant="secondary"
+            onPress={alternarArquivo}
+            disabled={salvando}
+            style={{ marginTop: space[3] }}
+          />
+          <Txt variant="xs" color="textMuted" style={{ marginTop: space[2] }}>
+            {atual.arquivado
+              ? 'Arquivado: não aparece na lista de cartões nem para escolher.'
+              : 'Arquivar esconde o cartão; as compras antigas continuam. Só sem fatura devendo.'}
+          </Txt>
+        </>
+      ) : null}
       <Button label="Cancelar" variant="ghost" onPress={sair} style={{ marginTop: space[2] }} />
     </ScrollView>
   );

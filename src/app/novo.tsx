@@ -119,7 +119,8 @@ export default function Novo() {
   );
   const cartoes = useAsync(() => cards.listCards(), ['cartoes']);
 
-  const listaContas = contas.data ?? [];
+  // Arquivadas não se escolhem (nota [Q] do schema.sql).
+  const listaContas = (contas.data ?? []).filter((c) => !c.arquivada);
   const transferencia = kind === 'transferencia';
 
   // Cartão só para despesa: receita no cartão (estorno) ainda não tem fluxo.
@@ -294,7 +295,7 @@ export default function Novo() {
             </Txt>
           ) : (
             <OptionList
-              itens={categorias.data ?? []}
+              itens={(categorias.data ?? []).filter((c) => !c.arquivada)}
               selecionadoId={categoriaId}
               rotulo={(c) => c.nome}
               cor={(c) => c.cor}
