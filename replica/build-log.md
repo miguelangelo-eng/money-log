@@ -754,3 +754,23 @@ do mês, igual a antes) e mostra o resumo quando filtra.
 
 Testes: 222. Mutações ("alguma palavra" em vez de "todas"; sem o nome da
 categoria): os testes falham.
+
+## 2026-12-03 — Relatórios: Movimento da conta e visão anual
+
+Passo 3 do escopo novo. Relatórios ganhou três abas: Gastos (o de antes),
+Movimento e Ano.
+
+- Movimento: `movimentoDasContas` (puro) separa receitas, transferências
+  recebidas, gastos, faturas pagas e transferências enviadas para um
+  conjunto de contas; transferência dentro do conjunto não conta. Compra no
+  cartão não tem account_id, então fica de fora sozinha. Só linhas pagas.
+- Ano: `montarAno` (puro) soma por categoria e mês; média pelos meses desde
+  o primeiro lançamento do ano até o mês de hoje (ou dezembro, ano
+  passado), para não diluir por meses vazios nem pelo mês que não chegou.
+- Conferido com os extratos reais (fora do repo): o Movimento reproduz o
+  extrato da conta, menos o par do Pix no Crédito. O "saiu" do resumo do
+  Nubank continua sem critério identificado — não é gasto + fatura, nem
+  com a caixinha.
+
+Testes: 231. Mutação (contar lançamento previsto no movimento): o teste
+falha.

@@ -349,6 +349,26 @@ ou cartão (conta inclui a transferência que chega nela). Com busca ou
 filtro, o topo mostra quantos lançamentos e quanto saiu e entrou — só
 despesa e receita; transferência e fatura paga não são gasto.
 
+## Relatórios: Gastos, Movimento e Ano
+
+Três abas no topo de Relatórios:
+
+- **Gastos** (mês): por competência — a compra no cartão conta no dia da
+  compra. Responde "quanto gastei e com o quê". Transferência e pagamento
+  de fatura não entram.
+- **Movimento** (mês): o dinheiro que de fato entrou e saiu de uma conta
+  (`src/lib/movimento.ts`), como o extrato do banco: fatura paga e
+  caixinha contam, compra no cartão não (aparece quando a fatura é paga).
+  "Todas as contas juntas" descarta a transferência entre elas. Só o que já
+  aconteceu (pago).
+- **Ano**: entrou e saiu no ano, gasto médio por mês, gastos mês a mês e por
+  categoria (tocar abre o valor de cada mês). A média divide pelos meses
+  desde o primeiro lançamento do ano até o mês de hoje, não por 12
+  (`src/lib/anual.ts`).
+
+O "saiu" do resumo do app do Nubank não bate com nenhuma das duas leituras
+(nem com o extrato somado); o critério dele segue desconhecido.
+
 ## Lançar pelo WhatsApp — EM BACKLOG
 
 **Pausado em 2026-10-12, por decisão do usuário.** O código está pronto e

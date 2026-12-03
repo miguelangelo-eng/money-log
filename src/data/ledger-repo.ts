@@ -28,7 +28,9 @@ import {
   type Transaction,
 } from '@/db/schema';
 import { saldoDaConta, type LinhaAgregada } from '@/lib/balance';
+import { montarAno, type Ano } from '@/lib/anual';
 import { casaTexto } from '@/lib/busca';
+import { movimentoDasContas, type Movimento } from '@/lib/movimento';
 import { PARCELAS_MAX } from '@/lib/card';
 import { ICONE_PADRAO, iconeValido } from '@/lib/categoria-icones';
 import { clampDay, daysInMonth, monthStart, parse, type CivilDate } from '@/lib/civil-date';
@@ -139,6 +141,11 @@ export interface EdicaoLancamento {
   categoryId?: string | null;
   accountId?: string;
   transferAccountId?: string;
+}
+
+/** Ano dos relatórios, com nome, cor e ícone de cada categoria. */
+export interface GastosDoAno extends Omit<Ano, 'categorias'> {
+  categorias: Array<Ano['categorias'][number] & { nome: string; cor: string; icone: string | null }>;
 }
 
 /** Filtro da busca (S04). Campo ausente = sem filtro. */
@@ -722,6 +729,93 @@ export function createLedgerRepo({ db, newId, nowIso, userId: padrao, hoje }: Le
         icone: r.icone,
         totalCents: Number(r.totalCents),
       }));
+    },
+
+    /** Movimento da conta no mês (src/lib/movimento.ts): o que entrou e
+     *  saiu de verdade. Sem `contaId`, todas as contas juntas — aí a
+     *  transferência entre elas some. Só o que já aconteceu (pago). */
+    async movimentoDoMes(mes: CivilDate, contaId?: string, userId = padrao): Promise<Movimento> {
+      const [ini, fim] = monthRange(mes);
+      const linhas = db
+        .select({
+          kind: transactions.kind,
+          amountCents: transactions.amountCents,
+          accountId: transactions.accountId,
+          transferAccountId: transactions.transferAccountId,
+        })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            isNull(transactions.deletedAt),
+            eq(transactions.pago, true),
+            gte(transactions.competencia, ini),
+            lte(transactions.competencia, fim),
+          ),
+        )
+        .all();
+      const contas = contaId
+        ? [contaId]
+        : db
+            .select({ id: accounts.id })
+            .from(accounts)
+            .where(and(eq(accounts.userId, userId), isNull(accounts.deletedAt)))
+            .all()
+            .map((c) => c.id);
+      return movimentoDasContas(linhas, new Set(contas));
+    },
+
+    /** Gastos do ano por categoria, mês a mês, e entradas por mês
+     *  (src/lib/anual.ts). Por competência, como "Gastos" do mês. */
+    async gastosDoAno(ano: number, userId = padrao): Promise<GastosDoAno> {
+      const somas = db
+        .select({
+          categoryId: transactions.categoryId,
+          mes: sql<string>`substr(${transactions.competencia}, 6, 2)`,
+          kind: transactions.kind,
+          total: sql<number>`coalesce(sum(${transactions.amountCents}), 0)`,
+        })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            isNull(transactions.deletedAt),
+            inArray(transactions.kind, ['despesa', 'receita']),
+            gte(transactions.competencia, `${ano}-01-01`),
+            lte(transactions.competencia, `${ano}-12-31`),
+          ),
+        )
+        .groupBy(transactions.categoryId, sql`substr(${transactions.competencia}, 6, 2)`, transactions.kind)
+        .all();
+
+      const { year, month } = parse(hoje());
+      const ultimoMes = ano < year ? 12 : ano === year ? month : 0;
+      const base = montarAno(
+        somas.map((r) => ({
+          categoryId: r.categoryId,
+          mes: Number(r.mes),
+          kind: r.kind as 'despesa' | 'receita',
+          totalCents: Number(r.total),
+        })),
+        ultimoMes,
+      );
+
+      const cats = new Map(
+        db
+          .select()
+          .from(categories)
+          .where(eq(categories.userId, userId))
+          .all()
+          .map((c) => [c.id, c]),
+      );
+      return {
+        ...base,
+        categorias: base.categorias.map((c) => {
+          const cat = c.categoryId ? cats.get(c.categoryId) : undefined;
+          // Despesa sem categoria é possível: rotular, não ocultar.
+          return { ...c, nome: cat?.nome ?? 'Sem categoria', cor: cat?.cor ?? '#898781', icone: cat?.icone ?? null };
+        }),
+      };
     },
 
     /** Saldo por conta. A consulta só agrega; a regra de sinal e de "pago"

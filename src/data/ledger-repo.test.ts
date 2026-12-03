@@ -463,6 +463,62 @@ test('busca: outro usuário não aparece, nem excluído', async () => {
   assert.deepEqual(await repo.buscarLancamentos({ texto: 'padaria' }), []);
 });
 
+// ------------------------------------------------- movimento e ano
+
+test('movimento do mês: fatura paga e transferência saem da conta; compra no cartão não', async () => {
+  const amb = ambiente();
+  const { repo } = amb;
+  await repo.addIncome({ amountCents: 500000, accountId: 'a', categoryId: 'salario', competencia: '2026-10-01' });
+  await repo.addExpense({ amountCents: 3000, accountId: 'a', competencia: '2026-10-02' });
+  await repo.addTransfer({ amountCents: 10000, deContaId: 'a', paraContaId: 'b', competencia: '2026-10-03' });
+  await repo.addExpense({ amountCents: 777, accountId: 'a', competencia: '2026-10-25' }); // futura: prevista
+  await repo.addExpense({ amountCents: 1, accountId: 'a', competencia: '2026-09-30' }); // outro mês
+  // Compra no cartão em setembro, fatura paga em outubro; outra compra em
+  // outubro, que não mexe na conta.
+  const { card } = await cartaoComCompra(amb, 1); // R$ 300 em 05/10
+  await amb.cartoes.addCardPurchase({ cardId: card, amountCents: 30000, competencia: '2026-09-05', parcelas: 1 });
+  const setembro = (await amb.cartoes.invoices(card, HOJE)).find((f) => f.mesReferencia === '2026-09-01')!;
+  await amb.cartoes.payInvoice({ invoiceId: setembro.id!, accountId: 'a', data: '2026-10-09' });
+
+  const a = await repo.movimentoDoMes('2026-10-01', 'a');
+  assert.deepEqual(a.entrou, { receitasCents: 500000, transferenciasCents: 0, totalCents: 500000 });
+  assert.deepEqual(a.saiu, { gastosCents: 3000, faturasCents: 30000, transferenciasCents: 10000, totalCents: 43000 });
+
+  const b = await repo.movimentoDoMes('2026-10-01', 'b');
+  assert.equal(b.entrou.transferenciasCents, 10000);
+
+  // Todas as contas: a transferência a→b não sai de lugar nenhum.
+  const todas = await repo.movimentoDoMes('2026-10-01');
+  assert.equal(todas.saiu.transferenciasCents, 0);
+  assert.equal(todas.saiu.totalCents, 33000);
+  assert.deepEqual(await repo.movimentoDoMes('2026-10-01', 'x', U2), await repo.movimentoDoMes('2026-10-01', 'nada'));
+});
+
+test('gastos do ano: categoria mês a mês, receita por mês, só do ano e do usuário', async () => {
+  const amb = ambiente();
+  const { repo } = amb;
+  await repo.addExpense({ amountCents: 1000, accountId: 'a', categoryId: 'mercado', competencia: '2026-08-10' });
+  await repo.addExpense({ amountCents: 3000, accountId: 'a', categoryId: 'mercado', competencia: '2026-09-10' });
+  await repo.addExpense({ amountCents: 5000, accountId: 'a', categoryId: 'lazer', competencia: '2026-09-11' });
+  await repo.addExpense({ amountCents: 200, accountId: 'a', competencia: '2026-10-01' });
+  await repo.addIncome({ amountCents: 9000, accountId: 'a', categoryId: 'salario', competencia: '2026-09-01' });
+  await repo.addExpense({ amountCents: 99999, accountId: 'a', categoryId: 'mercado', competencia: '2025-12-31' });
+  await repo.addTransfer({ amountCents: 4444, deContaId: 'a', paraContaId: 'b', competencia: '2026-09-02' });
+  await cartaoComCompra(amb, 3); // 3 x R$ 100, out/nov/dez, mercado
+
+  const ano = await repo.gastosDoAno(2026);
+  assert.deepEqual(
+    ano.categorias.map((c) => [c.nome, c.totalCents]),
+    [['Cat mercado', 34000], ['Cat lazer', 5000], ['Sem categoria', 200]],
+  );
+  assert.equal(ano.categorias[0].porMes[8], 3000);
+  assert.equal(ano.receitaPorMes[8], 9000);
+  assert.equal(ano.despesaPorMes[8], 8000);
+  // Hoje é 10/10/2026 e o primeiro lançamento é de agosto: 3 meses.
+  assert.equal(ano.mesesContados, 3);
+  assert.equal((await repo.gastosDoAno(2026, U2)).categorias.length, 0);
+});
+
 // --------------------------------------------------------------- isolamento
 
 test('isolamento: outro usuário não lê, não edita e não exclui', async () => {
