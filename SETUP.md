@@ -339,6 +339,16 @@ atualização. Acrescenta `arquivada` em `categories` (conta e cartão já
 tinham). Sem ela o push ignora a coluna em silêncio e a categoria arquivada
 voltaria desarquivada num celular restaurado do backup.
 
+## Buscar e filtrar lançamentos
+
+Na aba Lançamentos: campo **Buscar** (descrição, observação ou nome da
+categoria; ignora acento e maiúscula; toda palavra digitada precisa
+aparecer) e o botão **Filtros**: período (mês escolhido ou **todos os
+meses**), tipo, categoria (inclusive "Sem categoria" e arquivadas) e conta
+ou cartão (conta inclui a transferência que chega nela). Com busca ou
+filtro, o topo mostra quantos lançamentos e quanto saiu e entrou — só
+despesa e receita; transferência e fatura paga não são gasto.
+
 ## Lançar pelo WhatsApp — EM BACKLOG
 
 **Pausado em 2026-10-12, por decisão do usuário.** O código está pronto e

@@ -742,3 +742,15 @@ visões + anual, gastos fixos, modo privacidade).
 Testes: 215 (+ editar/arquivar no repositório, no cartão, na importação e
 ida e volta pelo servidor). Mutações: sem o filtro na importação e sem a
 coluna no servidor, os testes falham.
+
+## 2026-12-03 — Busca e filtros nos lançamentos
+
+Passo 2 do escopo novo. `buscarLancamentos` no repositório: período, tipo,
+categoria (ou sem), conta (origem ou destino) e cartão vão no SQL; o texto
+é filtrado em JS (src/lib/busca.ts), porque o SQLite não ignora acento.
+Texto casa com descrição, observação e nome da categoria, e exige todas as
+palavras. A tela de Lançamentos usa a busca sempre (sem filtro é a lista
+do mês, igual a antes) e mostra o resumo quando filtra.
+
+Testes: 222. Mutações ("alguma palavra" em vez de "todas"; sem o nome da
+categoria): os testes falham.

@@ -417,6 +417,52 @@ test('editar e arquivar de outro usuário é recusado', async () => {
   );
 });
 
+// ------------------------------------------------------------------ busca
+
+test('busca: texto sem acento acha na descrição, na observação e no nome da categoria', async () => {
+  const { repo, raw } = ambiente();
+  const a = await repo.addExpense({ amountCents: 1000, accountId: 'a', descricao: 'Farmácia Central', competencia: '2026-10-01' });
+  const b = await repo.addExpense({ amountCents: 2000, accountId: 'a', categoryId: 'mercado', competencia: '2026-09-15' });
+  const c = await repo.addExpense({ amountCents: 3000, accountId: 'a', descricao: 'Outra', competencia: '2026-10-02' });
+  raw.prepare('update transactions set observacao = ? where id = ?').run('remédio da farmacia', c);
+  const ids = async (texto: string) => (await repo.buscarLancamentos({ texto })).map((t) => t.id);
+  // Mais recente primeiro.
+  assert.deepEqual(await ids('FARMACIA'), [c, a]);
+  assert.deepEqual(await ids('cat mercado'), [b]);
+  assert.deepEqual(await ids('nada disso'), []);
+});
+
+test('busca: período, tipo, categoria, conta e cartão', async () => {
+  const amb = ambiente();
+  const { repo } = amb;
+  const set = await repo.addExpense({ amountCents: 1000, accountId: 'a', categoryId: 'lazer', competencia: '2026-09-10' });
+  const out = await repo.addExpense({ amountCents: 2000, accountId: 'b', competencia: '2026-10-05' });
+  const rec = await repo.addIncome({ amountCents: 5000, accountId: 'a', categoryId: 'salario', competencia: '2026-10-01' });
+  const tr = await repo.addTransfer({ amountCents: 700, deContaId: 'a', paraContaId: 'b', competencia: '2026-10-03' });
+  const { card, ids: [compra] } = await cartaoComCompra(amb, 1);
+
+  const ids = async (f: Parameters<typeof repo.buscarLancamentos>[0]) =>
+    (await repo.buscarLancamentos(f)).map((t) => t.id).sort();
+  const ord = (...x: string[]) => x.sort();
+
+  assert.deepEqual(await ids({ mes: '2026-09-20' }), [set]);
+  assert.deepEqual(await ids({ tipo: 'receita' }), [rec]);
+  assert.deepEqual(await ids({ categoryId: 'lazer' }), [set]);
+  assert.deepEqual(await ids({ categoryId: null, tipo: 'despesa', mes: '2026-10-01' }), [out]);
+  // Conta: o que sai e o que chega (transferência para b).
+  assert.deepEqual(await ids({ contaId: 'b' }), ord(out, tr));
+  assert.deepEqual(await ids({ cartaoId: card }), [compra]);
+  assert.equal((await repo.buscarLancamentos({})).length, 5);
+});
+
+test('busca: outro usuário não aparece, nem excluído', async () => {
+  const { repo } = ambiente();
+  const id = await repo.addExpense({ amountCents: 1000, accountId: 'a', descricao: 'Padaria' });
+  assert.deepEqual(await repo.buscarLancamentos({ texto: 'padaria' }, U2), []);
+  await repo.deleteTransaction(id);
+  assert.deepEqual(await repo.buscarLancamentos({ texto: 'padaria' }), []);
+});
+
 // --------------------------------------------------------------- isolamento
 
 test('isolamento: outro usuário não lê, não edita e não exclui', async () => {

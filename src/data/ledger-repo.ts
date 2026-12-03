@@ -28,6 +28,7 @@ import {
   type Transaction,
 } from '@/db/schema';
 import { saldoDaConta, type LinhaAgregada } from '@/lib/balance';
+import { casaTexto } from '@/lib/busca';
 import { PARCELAS_MAX } from '@/lib/card';
 import { ICONE_PADRAO, iconeValido } from '@/lib/categoria-icones';
 import { clampDay, daysInMonth, monthStart, parse, type CivilDate } from '@/lib/civil-date';
@@ -138,6 +139,19 @@ export interface EdicaoLancamento {
   categoryId?: string | null;
   accountId?: string;
   transferAccountId?: string;
+}
+
+/** Filtro da busca (S04). Campo ausente = sem filtro. */
+export interface FiltroBusca {
+  texto?: string;
+  tipo?: Transaction['kind'];
+  /** `null` = só os sem categoria. */
+  categoryId?: string | null;
+  /** Conta: entra o que sai dela OU chega nela (transferência). */
+  contaId?: string;
+  cartaoId?: string;
+  /** Qualquer dia do mês; ausente = todos os meses. */
+  mes?: CivilDate;
 }
 
 export type ResultadoExclusao =
@@ -601,6 +615,47 @@ export function createLedgerRepo({ db, newId, nowIso, userId: padrao, hoje }: Le
         )
         .orderBy(desc(transactions.competencia), desc(transactions.createdAt))
         .all();
+    },
+
+    /** Busca nos lançamentos, do mais recente para o mais antigo. Os
+     *  filtros estruturados vão no SQL; o texto, em JS, porque o SQLite não
+     *  ignora acento (regra em src/lib/busca.ts). */
+    async buscarLancamentos(f: FiltroBusca, userId = padrao): Promise<Transaction[]> {
+      const cond = [eq(transactions.userId, userId), isNull(transactions.deletedAt)];
+      if (f.mes) {
+        const [ini, fim] = monthRange(f.mes);
+        cond.push(gte(transactions.competencia, ini), lte(transactions.competencia, fim));
+      }
+      if (f.tipo) cond.push(eq(transactions.kind, f.tipo));
+      if (f.categoryId === null) cond.push(isNull(transactions.categoryId));
+      else if (f.categoryId) cond.push(eq(transactions.categoryId, f.categoryId));
+      if (f.contaId) {
+        cond.push(
+          sql`(${transactions.accountId} = ${f.contaId} or ${transactions.transferAccountId} = ${f.contaId})`,
+        );
+      }
+      if (f.cartaoId) cond.push(eq(transactions.creditCardId, f.cartaoId));
+
+      const linhas = db
+        .select()
+        .from(transactions)
+        .where(and(...cond))
+        .orderBy(desc(transactions.competencia), desc(transactions.createdAt))
+        .all();
+      const texto = f.texto?.trim() ?? '';
+      if (texto === '') return linhas;
+
+      const nomes = new Map(
+        db
+          .select({ id: categories.id, nome: categories.nome })
+          .from(categories)
+          .where(eq(categories.userId, userId))
+          .all()
+          .map((c) => [c.id, c.nome]),
+      );
+      return linhas.filter((t) =>
+        casaTexto(texto, [t.descricao, t.observacao, t.categoryId ? nomes.get(t.categoryId) : null]),
+      );
     },
 
     async getTransaction(id: string, userId = padrao): Promise<Transaction | null> {
