@@ -6,6 +6,7 @@ import { Tabs } from 'expo-router';
 import type { ComponentProps } from 'react';
 import type { ColorValue } from 'react-native';
 
+import { BotaoPrivacidade } from '@/components/botao-privacidade';
 import { useTheme } from '@/design/theme';
 
 type NomeIcone = ComponentProps<typeof Ionicons>['name'];
@@ -32,6 +33,8 @@ export default function TabsLayout() {
         tabBarStyle: { backgroundColor: t.surface, borderTopColor: t.border },
         tabBarActiveTintColor: t.accent,
         tabBarInactiveTintColor: t.textMuted,
+        // O olho do modo privacidade, em toda aba.
+        headerRight: () => <BotaoPrivacidade />,
       }}>
       <Tabs.Screen name="index" options={{ title: 'Início', tabBarIcon: icone('home') }} />
       <Tabs.Screen

@@ -11,9 +11,10 @@ import { Button, Card, EmptyState, Row, SectionHeader, Txt } from '@/components/
 import { compromissos, listCategories } from '@/data/ledger';
 import { useAsync } from '@/data/use-async';
 import { space, useTheme } from '@/design/theme';
-import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 
 export default function Fixos() {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const router = useRouter();
   const dados = useAsync(() => compromissos(), ['compromissos']);
@@ -69,14 +70,14 @@ export default function Fixos() {
               Já comprometido todo mês
             </Txt>
             <Txt variant="money" style={{ marginTop: space[1] }}>
-              {formatCents(c.totalMensalCents)}
+              {fmt(c.totalMensalCents)}
             </Txt>
             <Txt variant="xs" color="textMuted" style={{ marginTop: space[1] }}>
-              {`Fixos ${formatCents(c.fixosCents)} · parcelas ${formatCents(c.parcelasCents)}`}
+              {`Fixos ${fmt(c.fixosCents)} · parcelas ${fmt(c.parcelasCents)}`}
             </Txt>
             {c.faltaParcelasCents > 0 ? (
               <Txt variant="xs" color="textMuted" style={{ marginTop: space[1] }}>
-                {`Ainda faltam ${formatCents(c.faltaParcelasCents)} das parcelas.`}
+                {`Ainda faltam ${fmt(c.faltaParcelasCents)} das parcelas.`}
               </Txt>
             ) : null}
           </Card>
@@ -88,7 +89,7 @@ export default function Fixos() {
                 <Row
                   key={f.chave}
                   onPress={() => abrir(f.ultimoId)}
-                  accessibilityLabel={`${f.nome}, ${formatCents(f.valorCents)} por mês`}>
+                  accessibilityLabel={`${f.nome}, ${fmt(f.valorCents)} por mês`}>
                   {icone(f.categoryId)}
                   <View style={styles.flex}>
                     <Txt variant="base" numberOfLines={1}>
@@ -102,7 +103,7 @@ export default function Fixos() {
                     </Txt>
                   </View>
                   <Txt variant="base" style={styles.valor}>
-                    {formatCents(f.valorCents)}
+                    {fmt(f.valorCents)}
                   </Txt>
                 </Row>
               ))}
@@ -116,18 +117,18 @@ export default function Fixos() {
                 <Row
                   key={p.chave}
                   onPress={() => abrir(p.ultimoId)}
-                  accessibilityLabel={`${p.nome}, parcela ${p.n} de ${p.de}, ${formatCents(p.valorCents)} por mês, faltam ${formatCents(p.faltaCents)}`}>
+                  accessibilityLabel={`${p.nome}, parcela ${p.n} de ${p.de}, ${fmt(p.valorCents)} por mês, faltam ${fmt(p.faltaCents)}`}>
                   {icone(p.categoryId)}
                   <View style={styles.flex}>
                     <Txt variant="base" numberOfLines={1}>
                       {p.nome}
                     </Txt>
                     <Txt variant="xs" color="textMuted">
-                      {`${p.n}/${p.de} · ${p.restantes === 1 ? 'falta 1' : `faltam ${p.restantes}`} (${formatCents(p.faltaCents)})`}
+                      {`${p.n}/${p.de} · ${p.restantes === 1 ? 'falta 1' : `faltam ${p.restantes}`} (${fmt(p.faltaCents)})`}
                     </Txt>
                   </View>
                   <Txt variant="base" style={styles.valor}>
-                    {formatCents(p.valorCents)}
+                    {fmt(p.valorCents)}
                   </Txt>
                 </Row>
               ))}

@@ -36,6 +36,19 @@ export function formatSigned(cents: Cents, kind: 'despesa' | 'receita'): string 
   return `${sinal} ${formatCents(Math.abs(cents))}`;
 }
 
+/** Modo privacidade: o que aparece no lugar do valor. */
+export const VALOR_OCULTO = 'R$ •••••';
+
+/** formatCents e formatSigned, escondendo o valor quando `oculto`. O sinal
+ *  fica: "gasto" e "entrada" continuam legíveis, só a quantia some. */
+export function formatadores(oculto: boolean) {
+  return {
+    fmt: (cents: Cents) => (oculto ? VALOR_OCULTO : formatCents(cents)),
+    sinal: (cents: Cents, kind: 'despesa' | 'receita') =>
+      oculto ? `${kind === 'despesa' ? '−' : '+'} ${VALOR_OCULTO}` : formatSigned(cents, kind),
+  };
+}
+
 /** Texto digitado pelo usuário -> centavos.
  *
  *  Aceita o que um teclado brasileiro produz: '1.234,56', '1234,56', '1234.56',

@@ -24,9 +24,10 @@ import { useAsync } from '@/data/use-async';
 import { space, TARGET_MIN, useTheme } from '@/design/theme';
 import { today } from '@/lib/civil-date';
 import { invoiceForPurchase } from '@/lib/invoice';
-import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 
 export default function Fatura() {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -174,14 +175,14 @@ export default function Fatura() {
               {ROTULO_STATUS[fatura.status]}
             </Txt>
             <Txt variant="money" style={{ marginTop: space[1] }}>
-              {formatCents(fatura.totalCents)}
+              {fmt(fatura.totalCents)}
             </Txt>
             <Txt variant="xs" color="textMuted" style={{ marginTop: space[1] }}>
               {`fecha ${diaMes(fatura.dataFechamento)} · vence ${diaMes(fatura.dataVencimento)}`}
             </Txt>
             {fatura.pagoCents > 0 && fatura.status !== 'paga' ? (
               <Txt variant="sm" style={{ marginTop: space[2] }}>
-                {`Já pago ${formatCents(fatura.pagoCents)} · falta ${formatCents(fatura.devidoCents)}`}
+                {`Já pago ${fmt(fatura.pagoCents)} · falta ${fmt(fatura.devidoCents)}`}
               </Txt>
             ) : null}
           </Card>
@@ -196,7 +197,7 @@ export default function Fatura() {
                 onSelect={(c) => setContaId(c.id)}
               />
               <Button
-                label={`Pagar ${formatCents(fatura.devidoCents)}`}
+                label={`Pagar ${fmt(fatura.devidoCents)}`}
                 onPress={pagar}
                 loading={pagando}
                 disabled={pagando || !contaEfetiva}

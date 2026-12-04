@@ -6,7 +6,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { radius, space, TARGET_MIN, useTheme } from '@/design/theme';
 import { addMonths, monthStart, parse } from '@/lib/civil-date';
-import { formatCents, formatSigned } from '@/lib/money';
+import { formatCents, VALOR_OCULTO } from '@/lib/money';
+import { useDinheiro, usePrivacidade } from '@/data/privacidade';
 import type { Transaction } from '@/db/schema';
 import type { StatusFatura } from '@/lib/card';
 
@@ -52,6 +53,7 @@ export function TransactionRow({
   categoria?: { nome: string; cor: string; icone?: string };
   onPress?: () => void;
 }) {
+  const { fmt, sinal } = useDinheiro();
   const t = useTheme();
   const { day } = parse(tx.competencia);
 
@@ -62,13 +64,13 @@ export function TransactionRow({
     Transaction['kind'],
     { valor: string; cor: 'danger' | 'success' | 'textMuted'; tipo: string }
   > = {
-    despesa: { valor: formatSigned(tx.amountCents, 'despesa'), cor: 'danger', tipo: 'despesa' },
-    receita: { valor: formatSigned(tx.amountCents, 'receita'), cor: 'success', tipo: 'receita' },
+    despesa: { valor: sinal(tx.amountCents, 'despesa'), cor: 'danger', tipo: 'despesa' },
+    receita: { valor: sinal(tx.amountCents, 'receita'), cor: 'success', tipo: 'receita' },
     // Move dinheiro entre contas do próprio usuário: sem sinal, sem cor.
-    transferencia: { valor: formatCents(tx.amountCents), cor: 'textMuted', tipo: 'transferência' },
+    transferencia: { valor: fmt(tx.amountCents), cor: 'textMuted', tipo: 'transferência' },
     // Sai da conta, mas não é gasto novo (a compra já foi): sinal, sem vermelho.
     pagamento_fatura: {
-      valor: formatSigned(tx.amountCents, 'despesa'),
+      valor: sinal(tx.amountCents, 'despesa'),
       cor: 'textMuted',
       tipo: 'pagamento de fatura',
     },
@@ -83,7 +85,7 @@ export function TransactionRow({
   const leitura = [
     tx.descricao || categoria?.nome || 'Lançamento',
     tipo,
-    `de ${formatCents(tx.amountCents)}`,
+    `de ${fmt(tx.amountCents)}`,
     parcela ? `parcela ${tx.parcelaN} de ${tx.parcelaDe}` : null,
     recorrente ? 'repete todo mês' : null,
     noCartao ? 'no cartão' : null,
@@ -139,8 +141,11 @@ export function BalanceCard({
 }: {
   titulo: string;
   saldoCents: number;
+  /** Força o oculto (vitrine de design); sem isso, segue o modo privacidade. */
   oculto?: boolean;
 }) {
+  const privacidade = usePrivacidade();
+  const esconder = oculto ?? privacidade;
   const negativo = saldoCents < 0;
   return (
     <Card>
@@ -153,9 +158,9 @@ export function BalanceCard({
         variant="money"
         color={negativo ? 'danger' : 'text'}
         style={{ marginTop: space[1] }}>
-        {oculto ? '•••••' : formatCents(saldoCents)}
+        {esconder ? VALOR_OCULTO : formatCents(saldoCents)}
       </Txt>
-      {negativo && !oculto ? (
+      {negativo && !esconder ? (
         <Txt variant="xs" color="danger">
           saldo negativo
         </Txt>

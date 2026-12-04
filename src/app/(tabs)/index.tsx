@@ -11,9 +11,10 @@ import { accountBalances, monthTotals } from '@/data/ledger';
 import { useAsync } from '@/data/use-async';
 import { space, useTheme } from '@/design/theme';
 import { monthStart, today } from '@/lib/civil-date';
-import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 
 export default function Inicio() {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const router = useRouter();
   const mes = monthStart(today());
@@ -71,7 +72,7 @@ export default function Inicio() {
                 Entrou
               </Txt>
               <Txt variant="lg" color="success" style={{ marginTop: space[1] }}>
-                {carregando ? '—' : formatCents(totais.data?.receitaCents ?? 0)}
+                {carregando ? '—' : fmt(totais.data?.receitaCents ?? 0)}
               </Txt>
             </Card>
             <Card style={styles.metade}>
@@ -79,7 +80,7 @@ export default function Inicio() {
                 Saiu
               </Txt>
               <Txt variant="lg" color="danger" style={{ marginTop: space[1] }}>
-                {carregando ? '—' : formatCents(totais.data?.despesaCents ?? 0)}
+                {carregando ? '—' : fmt(totais.data?.despesaCents ?? 0)}
               </Txt>
             </Card>
           </View>

@@ -24,7 +24,7 @@ import { useAsync } from '@/data/use-async';
 import { space, useTheme } from '@/design/theme';
 import { resumirBusca } from '@/lib/busca';
 import { monthStart, parse, today } from '@/lib/civil-date';
-import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 
 type Tipo = NonNullable<FiltroBusca['tipo']>;
 
@@ -40,6 +40,7 @@ const TODAS = '__todas__';
 const SEM_CATEGORIA = '__sem__';
 
 export default function Lancamentos() {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const router = useRouter();
   const [mes, setMes] = useState(monthStart(today()));
@@ -246,7 +247,7 @@ export default function Lancamentos() {
                 Saiu
               </Txt>
               <Txt variant="base" color="danger" style={styles.negrito}>
-                {formatCents(resumo.saiuCents)}
+                {fmt(resumo.saiuCents)}
               </Txt>
             </View>
             <View style={styles.flex}>
@@ -254,7 +255,7 @@ export default function Lancamentos() {
                 Entrou
               </Txt>
               <Txt variant="base" color="success" style={styles.negrito}>
-                {formatCents(resumo.entrouCents)}
+                {fmt(resumo.entrouCents)}
               </Txt>
             </View>
           </View>

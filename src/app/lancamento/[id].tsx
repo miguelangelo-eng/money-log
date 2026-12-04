@@ -39,7 +39,8 @@ import {
 import { useAsync } from '@/data/use-async';
 import { space, useTheme } from '@/design/theme';
 import type { Transaction } from '@/db/schema';
-import { formatCents, formatSigned } from '@/lib/money';
+import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 import { tipoDaSerie, type Escopo } from '@/lib/serie';
 
 const TITULO: Record<Transaction['kind'], string> = {
@@ -68,6 +69,7 @@ function textoDeConfirmacao(tx: Transaction): { titulo: string; corpo: string; a
 }
 
 export default function Lancamento() {
+  const { fmt, sinal } = useDinheiro();
   const t = useTheme();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -292,7 +294,7 @@ export default function Lancamento() {
         // Valor e data travados: mostrados, não editáveis, com o motivo.
         <Card>
           <Txt variant="money" color={pagamento ? 'textMuted' : 'danger'}>
-            {formatSigned(tx.amountCents, 'despesa')}
+            {sinal(tx.amountCents, 'despesa')}
           </Txt>
           <Txt variant="sm" color="textMuted" style={{ marginTop: space[1] }}>
             {dataCurta(tx.competencia)}

@@ -384,6 +384,17 @@ qualquer gasto novo (`src/lib/fixos.ts`).
   faltam e quanto.
 - Valor do fixo = o da última cobrança. Tocar abre o lançamento.
 
+## Modo privacidade
+
+O **olho** no topo de qualquer aba troca os valores por "R$ •••••" (o
+sinal de gasto/entrada fica). Vale nas telas de consulta: Início, Contas,
+Lançamentos, Cartões e fatura, Relatórios, Orçamento, Gastos fixos e o
+lançamento aberto. Formulários de digitação (novo lançamento, conta,
+limite, importação) continuam mostrando o valor, porque quem digita precisa
+ver. A escolha fica no aparelho (`expo-sqlite/kv-store`), não sincroniza:
+cada celular decide o seu. As barras dos gráficos continuam com o tamanho
+(proporção, não quantia).
+
 ## Lançar pelo WhatsApp — EM BACKLOG
 
 **Pausado em 2026-10-12, por decisão do usuário.** O código está pronto e

@@ -22,9 +22,10 @@ import { cards } from '@/data/ledger';
 import { useAsync } from '@/data/use-async';
 import { radius, space, useTheme } from '@/design/theme';
 import { today } from '@/lib/civil-date';
-import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 
 export default function Cartoes() {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const router = useRouter();
   const hoje = today();
@@ -75,11 +76,11 @@ export default function Cartoes() {
               accessibilityRole="button"
               accessibilityLabel={[
                 `Cartão ${cartao.nome}`,
-                `fatura de ${mesCurto(faturaAtual.mesReferencia)} ${faturaAtual.status}, ${formatCents(faturaAtual.totalCents)}`,
+                `fatura de ${mesCurto(faturaAtual.mesReferencia)} ${faturaAtual.status}, ${fmt(faturaAtual.totalCents)}`,
                 faturaAPagar
-                  ? `fatura de ${mesCurto(faturaAPagar.mesReferencia)} fechada, ${formatCents(faturaAPagar.devidoCents)} a pagar até ${diaMes(faturaAPagar.dataVencimento)}`
+                  ? `fatura de ${mesCurto(faturaAPagar.mesReferencia)} fechada, ${fmt(faturaAPagar.devidoCents)} a pagar até ${diaMes(faturaAPagar.dataVencimento)}`
                   : null,
-                `${formatCents(disponivelCents)} de limite livre`,
+                `${fmt(disponivelCents)} de limite livre`,
               ]
                 .filter(Boolean)
                 .join(', ')}
@@ -94,7 +95,7 @@ export default function Cartoes() {
                     {`Fatura de ${mesCurto(faturaAtual.mesReferencia)} · ${ROTULO_STATUS[faturaAtual.status]}`}
                   </Txt>
                   <Txt variant="base" style={{ fontWeight: '600' }}>
-                    {formatCents(faturaAtual.totalCents)}
+                    {fmt(faturaAtual.totalCents)}
                   </Txt>
                 </View>
                 <Txt variant="xs" color="textMuted">
@@ -111,7 +112,7 @@ export default function Cartoes() {
                       {`⚠ Fatura de ${mesCurto(faturaAPagar.mesReferencia)} fechada`}
                     </Txt>
                     <Txt variant="sm">
-                      {`${formatCents(faturaAPagar.devidoCents)} · vence ${diaMes(faturaAPagar.dataVencimento)}`}
+                      {`${fmt(faturaAPagar.devidoCents)} · vence ${diaMes(faturaAPagar.dataVencimento)}`}
                     </Txt>
                   </View>
                 ) : null}
@@ -122,8 +123,8 @@ export default function Cartoes() {
                       fracao={fracao}
                       rotulo={
                         disponivelCents < 0
-                          ? `Limite estourado em ${formatCents(-disponivelCents)}`
-                          : `${formatCents(disponivelCents)} livres de ${formatCents(cartao.limiteCents)}`
+                          ? `Limite estourado em ${fmt(-disponivelCents)}`
+                          : `${fmt(disponivelCents)} livres de ${fmt(cartao.limiteCents)}`
                       }
                     />
                   </View>

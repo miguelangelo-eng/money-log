@@ -17,7 +17,7 @@ import { StyleSheet, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
 import { useMode, useTheme } from '@/design/theme';
-import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 import { arcos, pathDoSetor, percentuaisInteiros } from '@/lib/rosca';
 
 import { corNoModo } from './icone-categoria';
@@ -46,6 +46,7 @@ export function Rosca({
   selecionadoId: string;
   onSelect: (id: string) => void;
 }) {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const modo = useMode();
   const c = LADO / 2;
@@ -86,7 +87,7 @@ export function Rosca({
         </Txt>
         <Txt variant="xl">{`${pct[i]}%`}</Txt>
         <Txt variant="xs" color="textMuted">
-          {formatCents(sel.totalCents)}
+          {fmt(sel.totalCents)}
         </Txt>
       </View>
     </View>

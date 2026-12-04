@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  formatadores,
   formatCents,
   formatSigned,
   parseAmount,
@@ -8,6 +9,7 @@ import {
   pushDigit,
   splitInstallments,
   sum,
+  VALOR_OCULTO,
 } from './money';
 
 /** O espaço do pt-BR no Intl é U+00A0 (não-quebrável), não o espaço comum.
@@ -88,4 +90,15 @@ test('número de parcelas inválido é rejeitado', () => {
   assert.throws(() => splitInstallments(1000, 0), RangeError);
   assert.throws(() => splitInstallments(1000, -1), RangeError);
   assert.throws(() => splitInstallments(1000, 1.5), RangeError);
+});
+
+test('modo privacidade: esconde a quantia, mantém o sinal', () => {
+  const aberto = formatadores(false);
+  const oculto = formatadores(true);
+  assert.equal(aberto.fmt(12345), formatCents(12345));
+  assert.equal(aberto.sinal(500, 'despesa'), formatSigned(500, 'despesa'));
+  assert.equal(oculto.fmt(12345), VALOR_OCULTO);
+  assert.equal(oculto.sinal(500, 'despesa'), `− ${VALOR_OCULTO}`);
+  assert.equal(oculto.sinal(500, 'receita'), `+ ${VALOR_OCULTO}`);
+  assert.ok(!oculto.fmt(12345).includes('123'));
 });

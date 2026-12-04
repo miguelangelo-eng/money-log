@@ -791,3 +791,19 @@ Tela nova `fixos.tsx`, aberta por um botão em Relatórios. Testes: 242.
 Mutações: sem a regra "uma vez por mês" um teste de fixos ainda passava —
 acrescentado o caso da padaria (metade dos meses com duas compras); sem a
 regra dos 45 dias, falha.
+
+## 2026-12-03 — Modo privacidade
+
+Passo 5, último do escopo. Olho no cabeçalho das abas; estado em
+`src/data/privacidade.ts`, guardado no `expo-sqlite/kv-store` (JS sobre o
+SQLite que já está no APK: vai pelo ar). Não sincroniza: é preferência do
+aparelho.
+
+Não dava para esconder dentro de `formatCents`: com o React Compiler os
+componentes são memorizados, e ler uma variável global no render não
+redesenha a tela ao alternar. As telas de consulta passaram a usar
+`useDinheiro()` (fmt/sinal de `formatadores(oculto)`, puro e testado), que
+muda de identidade quando o modo muda. `BalanceCard` segue o modo, salvo o
+`oculto` forçado da vitrine de design. Formulários ficam de fora.
+
+Testes: 243. Bundle Android gerado com `expo export` antes de publicar.

@@ -8,9 +8,10 @@ import { Button, Card, EmptyState, SectionHeader, Txt } from '@/components/ui/pr
 import { accountBalances, ROTULO_TIPO_CONTA, type TipoConta } from '@/data/ledger';
 import { useAsync } from '@/data/use-async';
 import { space, useTheme } from '@/design/theme';
-import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 
 export default function Contas() {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const router = useRouter();
   const contas = useAsync(() => accountBalances(), ['saldos']);
@@ -60,7 +61,7 @@ export default function Contas() {
               variant="money"
               color={total < 0 ? 'danger' : 'text'}
               style={{ marginTop: space[1] }}>
-              {formatCents(total)}
+              {fmt(total)}
             </Txt>
           </Card>
 
@@ -69,7 +70,7 @@ export default function Contas() {
               key={c.id}
               onPress={() => editar(c.id)}
               accessibilityRole="button"
-              accessibilityLabel={`${c.nome}, ${formatCents(c.saldoCents)}. Tocar para editar`}>
+              accessibilityLabel={`${c.nome}, ${fmt(c.saldoCents)}. Tocar para editar`}>
               <Card style={styles.conta}>
                 <View style={styles.linha}>
                   <View style={styles.flex}>
@@ -84,7 +85,7 @@ export default function Contas() {
                     variant="base"
                     color={c.saldoCents < 0 ? 'danger' : 'text'}
                     style={{ fontWeight: '600' }}>
-                    {formatCents(c.saldoCents)}
+                    {fmt(c.saldoCents)}
                   </Txt>
                 </View>
                 {c.saldoCents < 0 ? (

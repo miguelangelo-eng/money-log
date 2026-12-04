@@ -41,7 +41,7 @@ import {
 import { useAsync } from '@/data/use-async';
 import { polar, radius, space, useMode, useTheme } from '@/design/theme';
 import { monthStart, parse, today } from '@/lib/civil-date';
-import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 import { agruparParaRosca, FATIAS_MIN, ID_OUTRAS } from '@/lib/rosca';
 
 const SEM_CATEGORIA = '__sem_categoria__';
@@ -111,6 +111,7 @@ export default function Relatorios() {
 // ---------------------------------------------------------------------------
 
 function GastosDoMes({ mes }: { mes: string }) {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const mode = useMode();
   const [selecionado, setSelecionado] = useState<{ mes: string; id: string } | null>(null);
@@ -188,7 +189,7 @@ function GastosDoMes({ mes }: { mes: string }) {
           trilha={t.surfaceSunken}
         />
         <Txt variant="sm" style={{ marginTop: space[3], fontWeight: '600' }}>
-          {`Resultado: ${formatCents(receita - despesa)}`}
+          {`Resultado: ${fmt(receita - despesa)}`}
         </Txt>
         <Txt variant="xs" color="textMuted" style={{ marginTop: space[2] }}>
           Compra no cartão conta no dia da compra. Para ver o que saiu da conta, use "Movimento".
@@ -247,6 +248,7 @@ function GastosDoMes({ mes }: { mes: string }) {
 // ---------------------------------------------------------------------------
 
 function MovimentoDaConta({ mes }: { mes: string }) {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const mode = useMode();
   const [escolhida, setEscolhida] = useState<string | null>(null);
@@ -309,7 +311,7 @@ function MovimentoDaConta({ mes }: { mes: string }) {
           <Detalhe rotulo="Faturas de cartão pagas" valor={m.saiu.faturasCents} />
           <Detalhe rotulo="Transferências enviadas" valor={m.saiu.transferenciasCents} />
           <Txt variant="sm" style={{ marginTop: space[3], fontWeight: '600' }}>
-            {`Resultado: ${formatCents(m.resultadoCents)}`}
+            {`Resultado: ${fmt(m.resultadoCents)}`}
           </Txt>
           <Txt variant="xs" color="textMuted" style={{ marginTop: space[2] }}>
             {contaId === TODAS_AS_CONTAS
@@ -335,14 +337,15 @@ function MovimentoDaConta({ mes }: { mes: string }) {
 }
 
 function Detalhe({ rotulo, valor }: { rotulo: string; valor: number }) {
+  const { fmt } = useDinheiro();
   if (valor === 0) return null;
   return (
-    <View style={styles.detalhe} accessibilityLabel={`${rotulo}: ${formatCents(valor)}`}>
+    <View style={styles.detalhe} accessibilityLabel={`${rotulo}: ${fmt(valor)}`}>
       <Txt variant="xs" color="textMuted" style={styles.flex} numberOfLines={1}>
         {rotulo}
       </Txt>
       <Txt variant="xs" color="textMuted">
-        {formatCents(valor)}
+        {fmt(valor)}
       </Txt>
     </View>
   );
@@ -353,6 +356,7 @@ function Detalhe({ rotulo, valor }: { rotulo: string; valor: number }) {
 // ---------------------------------------------------------------------------
 
 function VisaoAnual({ ano }: { ano: number }) {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const mode = useMode();
   const [aberta, setAberta] = useState<string | null>(null);
@@ -410,11 +414,11 @@ function VisaoAnual({ ano }: { ano: number }) {
           trilha={t.surfaceSunken}
         />
         <Txt variant="sm" style={{ marginTop: space[3], fontWeight: '600' }}>
-          {`Resultado: ${formatCents(a.receitaCents - a.despesaCents)}`}
+          {`Resultado: ${fmt(a.receitaCents - a.despesaCents)}`}
         </Txt>
         {a.mesesContados > 0 ? (
           <Txt variant="sm" style={{ marginTop: space[1] }}>
-            {`Gasto médio: ${formatCents(a.mediaDespesaCents)} por mês`}
+            {`Gasto médio: ${fmt(a.mediaDespesaCents)} por mês`}
           </Txt>
         ) : null}
         {a.mesesContados > 0 ? (
@@ -459,12 +463,12 @@ function VisaoAnual({ ano }: { ano: number }) {
                 destaque={expandida}
               />
               <Txt variant="xs" color="textMuted" style={{ marginTop: space[1] }}>
-                {`média ${formatCents(c.mediaCents)}/mês`}
+                {`média ${fmt(c.mediaCents)}/mês`}
               </Txt>
               {expandida ? (
                 <Txt variant="xs" style={{ marginTop: space[1] }}>
                   {c.porMes
-                    .flatMap((v, i) => (v > 0 ? [`${MESES_CURTOS[i]} ${formatCents(v)}`] : []))
+                    .flatMap((v, i) => (v > 0 ? [`${MESES_CURTOS[i]} ${fmt(v)}`] : []))
                     .join(' · ')}
                 </Txt>
               ) : null}
@@ -507,9 +511,10 @@ function Barra({
   trilha: string;
   destaque?: boolean;
 }) {
+  const { fmt } = useDinheiro();
   const largura = `${Math.max(2, Math.min(100, fracao * 100))}%` as const;
   return (
-    <View style={{ marginTop: space[3] }} accessibilityLabel={`${rotulo}: ${formatCents(valor)}`}>
+    <View style={{ marginTop: space[3] }} accessibilityLabel={`${rotulo}: ${fmt(valor)}`}>
       <View style={styles.rotuloLinha}>
         <Txt
           variant="sm"
@@ -518,7 +523,7 @@ function Barra({
           {rotulo}
         </Txt>
         <Txt variant="sm" style={{ fontWeight: '600' }}>
-          {formatCents(valor)}
+          {fmt(valor)}
         </Txt>
       </View>
       <View style={[styles.trilha, { backgroundColor: trilha }]}>

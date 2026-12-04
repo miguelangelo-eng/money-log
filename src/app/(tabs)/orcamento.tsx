@@ -27,10 +27,11 @@ import { orcamento, type LimiteDoMes } from '@/data/ledger';
 import { useAsync } from '@/data/use-async';
 import { space, useTheme } from '@/design/theme';
 import { monthStart, today } from '@/lib/civil-date';
-import { formatCents } from '@/lib/money';
+import { useDinheiro } from '@/data/privacidade';
 import { estadoDoLimite, fracaoGasta, percentual } from '@/lib/orcamento';
 
 export default function Orcamento() {
+  const { fmt } = useDinheiro();
   const t = useTheme();
   const router = useRouter();
   const [mes, setMes] = useState(monthStart(today()));
@@ -80,7 +81,7 @@ export default function Orcamento() {
             {`Gasto nas categorias com limite em ${mesCurto(mes)}`}
           </Txt>
           <Txt variant="lg" style={{ marginTop: space[1], marginBottom: space[2] }}>
-            {`${formatCents(totalGasto)} de ${formatCents(totalLimite)}`}
+            {`${fmt(totalGasto)} de ${fmt(totalLimite)}`}
           </Txt>
           <ProgressBar
             fracao={fracaoGasta(totalGasto, totalLimite)}
@@ -104,14 +105,14 @@ export default function Orcamento() {
         <Row
           key={l.categoria.id}
           onPress={() => abrir(l.categoria.id)}
-          accessibilityLabel={`${l.categoria.nome}, sem limite, ${formatCents(l.gastoCents)} gastos. Definir limite`}>
+          accessibilityLabel={`${l.categoria.nome}, sem limite, ${fmt(l.gastoCents)} gastos. Definir limite`}>
           <IconeCategoria icone={l.categoria.icone} cor={l.categoria.cor} />
           <View style={{ flex: 1 }}>
             <Txt variant="base" numberOfLines={1}>
               {l.categoria.nome}
             </Txt>
             <Txt variant="xs" color="textMuted">
-              {l.gastoCents > 0 ? `${formatCents(l.gastoCents)} gastos` : 'nada gasto'}
+              {l.gastoCents > 0 ? `${fmt(l.gastoCents)} gastos` : 'nada gasto'}
             </Txt>
           </View>
           <Txt variant="sm" color="accent">
@@ -124,6 +125,7 @@ export default function Orcamento() {
 }
 
 function LinhaComLimite({ item, onPress }: { item: LimiteDoMes; onPress: () => void }) {
+  const { fmt } = useDinheiro();
   const limite = item.limiteCents!;
   const estado = estadoDoLimite(item.gastoCents, limite);
   const pct = percentual(item.gastoCents, limite);
@@ -132,17 +134,17 @@ function LinhaComLimite({ item, onPress }: { item: LimiteDoMes; onPress: () => v
   // O estado em TEXTO, sempre: a cor da barra é redundante, nunca a única pista.
   const situacao =
     estado === 'estourado'
-      ? `Passou ${formatCents(-resto)}`
+      ? `Passou ${fmt(-resto)}`
       : estado === 'atencao'
         ? resto === 0
           ? 'Limite atingido'
-          : `Atenção: restam ${formatCents(resto)}`
-        : `Restam ${formatCents(resto)}`;
+          : `Atenção: restam ${fmt(resto)}`
+        : `Restam ${fmt(resto)}`;
 
   return (
     <Row
       onPress={onPress}
-      accessibilityLabel={`${item.categoria.nome}: ${formatCents(item.gastoCents)} de ${formatCents(limite)}, ${pct} por cento. ${situacao}`}
+      accessibilityLabel={`${item.categoria.nome}: ${fmt(item.gastoCents)} de ${fmt(limite)}, ${pct} por cento. ${situacao}`}
       style={styles.linhaLimite}>
       <IconeCategoria icone={item.categoria.icone} cor={item.categoria.cor} />
       <View style={{ flex: 1, gap: space[1] }}>
@@ -157,7 +159,7 @@ function LinhaComLimite({ item, onPress }: { item: LimiteDoMes; onPress: () => v
         <ProgressBar
           fracao={fracaoGasta(item.gastoCents, limite)}
           rotulo={
-            `${formatCents(item.gastoCents)} de ${formatCents(limite)} (${pct}%)` +
+            `${fmt(item.gastoCents)} de ${fmt(limite)} (${pct}%)` +
             (item.origem === 'mes' ? ' · só este mês' : '')
           }
         />
