@@ -50,6 +50,7 @@ export const {
   expensesByCategory,
   movimentoDoMes,
   gastosDoAno,
+  compromissos,
   accountBalances,
   addAccount,
   addCategory,

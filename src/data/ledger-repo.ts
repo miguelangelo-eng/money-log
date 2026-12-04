@@ -30,6 +30,7 @@ import {
 import { saldoDaConta, type LinhaAgregada } from '@/lib/balance';
 import { montarAno, type Ano } from '@/lib/anual';
 import { casaTexto } from '@/lib/busca';
+import { detectarCompromissos, inicioDaJanela, type Compromissos } from '@/lib/fixos';
 import { movimentoDasContas, type Movimento } from '@/lib/movimento';
 import { PARCELAS_MAX } from '@/lib/card';
 import { ICONE_PADRAO, iconeValido } from '@/lib/categoria-icones';
@@ -816,6 +817,34 @@ export function createLedgerRepo({ db, newId, nowIso, userId: padrao, hoje }: Le
           return { ...c, nome: cat?.nome ?? 'Sem categoria', cor: cat?.cor ?? '#898781', icone: cat?.icone ?? null };
         }),
       };
+    },
+
+    /** Gastos fixos e parcelas em curso (src/lib/fixos.ts), das despesas
+     *  desde o início da janela, inclusive as futuras já materializadas. */
+    async compromissos(userId = padrao): Promise<Compromissos> {
+      const linhas = db
+        .select({
+          id: transactions.id,
+          descricao: transactions.descricao,
+          amountCents: transactions.amountCents,
+          competencia: transactions.competencia,
+          categoryId: transactions.categoryId,
+          creditCardId: transactions.creditCardId,
+          seriesId: transactions.seriesId,
+          parcelaN: transactions.parcelaN,
+          parcelaDe: transactions.parcelaDe,
+        })
+        .from(transactions)
+        .where(
+          and(
+            eq(transactions.userId, userId),
+            isNull(transactions.deletedAt),
+            eq(transactions.kind, 'despesa'),
+            gte(transactions.competencia, inicioDaJanela(hoje())),
+          ),
+        )
+        .all();
+      return detectarCompromissos(linhas, hoje());
     },
 
     /** Saldo por conta. A consulta só agrega; a regra de sinal e de "pago"

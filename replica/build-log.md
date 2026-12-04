@@ -774,3 +774,20 @@ Movimento e Ano.
 
 Testes: 231. Mutação (contar lançamento previsto no movimento): o teste
 falha.
+
+## 2026-12-03 — Gastos fixos e parcelas em andamento
+
+Passo 4 do escopo novo. `detectarCompromissos` (puro, src/lib/fixos.ts) lê
+as despesas dos últimos 6 meses mais as futuras já materializadas:
+
+- fixo = recorrência do app ativa (ocorrência neste mês ou depois), ou
+  detectado: uma vez por mês em 3+ meses, valor até 20% da mediana, visto
+  nos últimos 45 dias, e meses com várias ocorrências em minoria;
+- parcela = série do app com parcelas futuras (falta = soma delas), ou
+  importada com "(n/m)" e n < m (falta = (m − n) × valor). Parcela nunca
+  vira fixo.
+
+Tela nova `fixos.tsx`, aberta por um botão em Relatórios. Testes: 242.
+Mutações: sem a regra "uma vez por mês" um teste de fixos ainda passava —
+acrescentado o caso da padaria (metade dos meses com duas compras); sem a
+regra dos 45 dias, falha.

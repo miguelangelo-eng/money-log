@@ -25,6 +25,7 @@
 
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useRouter } from 'expo-router';
 
 import { IconeCategoria } from '@/components/ui/icone-categoria';
 import { Button, Card, EmptyState, SectionHeader, Txt } from '@/components/ui/primitives';
@@ -51,6 +52,7 @@ type Visao = 'gastos' | 'movimento' | 'ano';
 
 export default function Relatorios() {
   const t = useTheme();
+  const router = useRouter();
   const [visao, setVisao] = useState<Visao>('gastos');
   const [mes, setMes] = useState(monthStart(today()));
   const [ano, setAno] = useState(parse(today()).year);
@@ -93,6 +95,13 @@ export default function Relatorios() {
           {visao === 'gastos' ? <GastosDoMes mes={mes} /> : <MovimentoDaConta mes={mes} />}
         </>
       )}
+
+      <Button
+        label="Gastos fixos e parcelas"
+        variant="secondary"
+        onPress={() => router.push('/fixos')}
+        style={{ marginTop: space[6] }}
+      />
     </ScrollView>
   );
 }

@@ -167,6 +167,7 @@ export default function RootLayout() {
       <Stack.Screen name="limite" options={{ title: 'Limite', presentation: 'modal' }} />
       <Stack.Screen name="whatsapp" options={{ title: 'Lançar pelo WhatsApp' }} />
       <Stack.Screen name="importar" options={{ title: 'Importar extrato' }} />
+      <Stack.Screen name="fixos" options={{ title: 'Gastos fixos' }} />
     </Stack>
   );
 }

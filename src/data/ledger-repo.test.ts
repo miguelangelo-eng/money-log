@@ -519,6 +519,34 @@ test('gastos do ano: categoria mês a mês, receita por mês, só do ano e do us
   assert.equal((await repo.gastosDoAno(2026, U2)).categorias.length, 0);
 });
 
+test('compromissos: recorrência e parcelado do app; excluído e outro usuário não entram', async () => {
+  const amb = ambiente();
+  const { repo } = amb;
+  await repo.addExpense({
+    amountCents: 150000,
+    accountId: 'a',
+    descricao: 'Aluguel',
+    competencia: '2026-10-05',
+    repeticao: { tipo: 'mensal' },
+  });
+  await cartaoComCompra(amb, 3); // R$ 300 em 3x a partir de outubro
+  const apagada = await repo.addExpense({
+    amountCents: 999,
+    accountId: 'a',
+    descricao: 'Clube',
+    competencia: '2026-10-06',
+    repeticao: { tipo: 'mensal' },
+  });
+  await repo.deleteTransaction(apagada, 'todas');
+
+  const c = await repo.compromissos();
+  assert.deepEqual(c.fixos.map((f) => [f.nome, f.valorCents, f.origem]), [['Aluguel', 150000, 'recorrencia']]);
+  assert.equal(c.parcelas.length, 1);
+  assert.equal(c.parcelas[0].restantes, 2);
+  assert.equal(c.totalMensalCents, 160000);
+  assert.deepEqual((await repo.compromissos(U2)).fixos, []);
+});
+
 // --------------------------------------------------------------- isolamento
 
 test('isolamento: outro usuário não lê, não edita e não exclui', async () => {

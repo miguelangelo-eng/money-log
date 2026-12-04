@@ -369,6 +369,21 @@ Três abas no topo de Relatórios:
 O "saiu" do resumo do app do Nubank não bate com nenhuma das duas leituras
 (nem com o extrato somado); o critério dele segue desconhecido.
 
+## Gastos fixos e parcelas
+
+Relatórios → **Gastos fixos e parcelas**: o que já sai todo mês antes de
+qualquer gasto novo (`src/lib/fixos.ts`).
+
+- **Fixos:** recorrências lançadas no app que ainda estão ativas, e o que é
+  **detectado** — a mesma descrição (sem acento, caixa e "(n/m)") uma vez
+  por mês, com valor até 20% da mediana, em pelo menos 3 dos últimos 6
+  meses e vista nos últimos 45 dias. Aparecer várias vezes no mês na maior
+  parte dos meses (Uber, padaria) não é fixo.
+- **Parcelas:** as do app (série com as parcelas futuras) e as importadas
+  ("Loja (7/10)" vista nos últimos 45 dias). Mostra parcela atual, quantas
+  faltam e quanto.
+- Valor do fixo = o da última cobrança. Tocar abre o lançamento.
+
 ## Lançar pelo WhatsApp — EM BACKLOG
 
 **Pausado em 2026-10-12, por decisão do usuário.** O código está pronto e
